@@ -18,6 +18,21 @@ const odometer = (value: unknown): number | null => {
     : Math.round(n);
 };
 
+const date = (value: unknown): Date | null => {
+  if (typeof value !== "string" && !(value instanceof Date)) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+// A GPS trip only counts as one when the phone sent a measurement.
+const gpsKmOf = (raw: Record<string, unknown>): number | null => {
+  if (raw?.source !== "gps") return null;
+  const n = Number(raw?.gpsKm);
+  return raw?.gpsKm === null || raw?.gpsKm === undefined || !(n >= 0)
+    ? null
+    : round1(Math.min(n, 2000));
+};
+
 // Cleans what the app sent: trims text, drops empty rows, takes km from the
 // odometer when km is missing, never lets a negative distance through.
 export function sanitizeTrips(input: unknown): ShiftTrip[] {
@@ -27,6 +42,7 @@ export function sanitizeTrips(input: unknown): ShiftTrip[] {
     .map((raw: Record<string, unknown>) => {
       const odometerStart = odometer(raw?.odometerStart);
       const odometerEnd = odometer(raw?.odometerEnd);
+      const gpsKm = gpsKmOf(raw);
       let km = Math.max(0, Number(raw?.km) || 0);
       if (!km && odometerStart != null && odometerEnd != null) {
         km = Math.max(0, odometerEnd - odometerStart);
@@ -38,6 +54,10 @@ export function sanitizeTrips(input: unknown): ShiftTrip[] {
         km: round1(Math.min(km, 2000)),
         odometerStart,
         odometerEnd,
+        source: gpsKm === null ? ("manual" as const) : ("gps" as const),
+        gpsKm,
+        startedAt: gpsKm === null ? null : date(raw?.startedAt),
+        endedAt: gpsKm === null ? null : date(raw?.endedAt),
       };
     })
     .filter((t) => t.km > 0 || t.from || t.to || t.purpose);
@@ -79,10 +99,36 @@ export function reconcileTrips(
   return true;
 }
 
-// "↺ som förra gången": yesterday's trips without odometer readings — those
-// are unique to each trip and must not be copied into a new day.
+// "↺ som förra gången": yesterday's trips without odometer readings or GPS
+// measurement — those are unique to each trip, a copy is typed by hand.
 export function tripsForRepeat(trips: ShiftTrip[] = []): ShiftTrip[] {
-  return trips.map(({ from, to, purpose, km }) => ({ from, to, purpose, km }));
+  return trips.map(({ from, to, purpose, km }) => ({
+    from,
+    to,
+    purpose,
+    km,
+    source: "manual" as const,
+    gpsKm: null,
+  }));
+}
+
+// How far the km may exceed the GPS measurement before it is flagged: GPS
+// cuts corners a little, so 10 % and at least 1 km.
+export const gpsTolerance = (gpsKm: number) => Math.max(1, gpsKm * 0.1);
+
+// What the employer sees on a trip:
+// - "gps": measured by the phone, km as measured (or less);
+// - "gps-over": measured, but the km entered is higher than the GPS km;
+// - "manual": typed by hand, nothing to compare with.
+export type TripCheck = "gps" | "gps-over" | "manual";
+
+export function tripCheck(trip: Partial<ShiftTrip>): TripCheck {
+  if (trip?.source !== "gps" || trip.gpsKm === null || trip.gpsKm === undefined)
+    return "manual";
+  const km = Number(trip.km) || 0;
+  return km > Number(trip.gpsKm) + gpsTolerance(Number(trip.gpsKm))
+    ? "gps-over"
+    : "gps";
 }
 
 export type KorjournalShift = {
@@ -102,6 +148,8 @@ export type KorjournalRow = {
   odometerStart: number | null;
   odometerEnd: number | null;
   co2Kg: number | null;
+  gpsKm: number | null;
+  check: TripCheck;
   // true when the day only has km (no trips typed): to/purpose come from the
   // project, so the report marks the row instead of passing it off as typed.
   estimated: boolean;
@@ -112,6 +160,10 @@ export type KorjournalReport = {
   totalKm: number;
   totalCo2Kg: number | null;
   receiptsTotal: number;
+  // Km confirmed by GPS (as measured, never more) vs the rest.
+  gpsKm: number;
+  manualKm: number;
+  overCount: number;
 };
 
 // One row per trip. A day with km but no trips (typed before the körjournal
@@ -142,6 +194,8 @@ export function buildKorjournal(
           odometerStart: t.odometerStart ?? null,
           odometerEnd: t.odometerEnd ?? null,
           co2Kg: co2(Number(t.km) || 0),
+          gpsKm: t.source === "gps" ? (t.gpsKm ?? null) : null,
+          check: tripCheck(t),
           estimated: false,
         });
       }
@@ -156,6 +210,8 @@ export function buildKorjournal(
         odometerStart: null,
         odometerEnd: null,
         co2Kg: co2(km),
+        gpsKm: null,
+        check: "manual",
         estimated: true,
       });
     }
@@ -167,10 +223,20 @@ export function buildKorjournal(
       ? Math.round(rows.reduce((sum, r) => sum + (r.co2Kg || 0), 0) * 1000) /
         1000
       : null;
+  const gpsKm = round1(
+    rows.reduce(
+      (sum, r) =>
+        sum + (r.check === "manual" ? 0 : Math.min(r.km, r.gpsKm || 0)),
+      0,
+    ),
+  );
   return {
     rows,
     totalKm,
     totalCo2Kg,
+    gpsKm,
+    manualKm: round1(totalKm - gpsKm),
+    overCount: rows.filter((r) => r.check === "gps-over").length,
     receiptsTotal: Math.round(receiptsTotal * 100) / 100,
   };
 }

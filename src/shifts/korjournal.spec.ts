@@ -4,6 +4,7 @@ import {
   buildKorjournal,
   sanitizeTrips,
   sumTripKm,
+  tripCheck,
 } from "./korjournal";
 
 describe("körjournal", () => {
@@ -84,7 +85,16 @@ describe("körjournal", () => {
           odometerEnd: 6,
         },
       ]),
-    ).toEqual([{ from: "Hem", to: "A", purpose: "P", km: 5 }]);
+    ).toEqual([
+      {
+        from: "Hem",
+        to: "A",
+        purpose: "P",
+        km: 5,
+        source: "manual",
+        gpsKm: null,
+      },
+    ]);
   });
 
   it("report: one row per trip, km-only day goes to the project address", () => {
@@ -131,5 +141,98 @@ describe("körjournal", () => {
     );
     expect(report.totalCo2Kg).toBeNull();
     expect(report.rows[0].co2Kg).toBeNull();
+  });
+
+  describe("GPS trips", () => {
+    it("keeps the phone's measurement; a gps trip without gpsKm is manual", () => {
+      const [gps, fake] = sanitizeTrips([
+        {
+          from: "Hem",
+          to: "Ekvägen 1",
+          km: 12.34,
+          source: "gps",
+          gpsKm: 12.26,
+          startedAt: "2026-11-29T06:10:00.000Z",
+          endedAt: "2026-11-29T06:31:00.000Z",
+        },
+        { from: "A", to: "B", km: 9, source: "gps" },
+      ]);
+      expect(gps).toMatchObject({ source: "gps", gpsKm: 12.3, km: 12.3 });
+      expect(gps.startedAt).toEqual(new Date("2026-11-29T06:10:00.000Z"));
+      expect(fake).toMatchObject({
+        source: "manual",
+        gpsKm: null,
+        startedAt: null,
+      });
+    });
+
+    it("flags km entered above the GPS km (10 %, at least 1 km)", () => {
+      expect(tripCheck({ source: "gps", gpsKm: 20, km: 22 })).toBe("gps");
+      expect(tripCheck({ source: "gps", gpsKm: 20, km: 22.1 })).toBe(
+        "gps-over",
+      );
+      expect(tripCheck({ source: "gps", gpsKm: 3, km: 4 })).toBe("gps");
+      expect(tripCheck({ source: "gps", gpsKm: 3, km: 4.1 })).toBe("gps-over");
+      expect(tripCheck({ source: "gps", gpsKm: 20, km: 5 })).toBe("gps");
+      expect(tripCheck({ km: 50 })).toBe("manual");
+    });
+
+    it("report counts GPS-confirmed km only up to the measurement", () => {
+      const report = buildKorjournal(
+        [
+          {
+            shiftDate: "2026-11-29",
+            trips: [
+              {
+                from: "Hem",
+                to: "A",
+                purpose: "P",
+                km: 30,
+                source: "gps",
+                gpsKm: 20,
+              },
+              {
+                from: "A",
+                to: "B",
+                purpose: "P",
+                km: 10,
+                source: "gps",
+                gpsKm: 10,
+              },
+              { from: "B", to: "Hem", purpose: "P", km: 5 },
+            ],
+          },
+          { shiftDate: "2026-11-30", travelKm: 7 },
+        ],
+        () => "",
+        null,
+      );
+      expect(report.rows.map((r) => r.check)).toEqual([
+        "gps-over",
+        "gps",
+        "manual",
+        "manual",
+      ]);
+      expect(report.rows[0].gpsKm).toBe(20);
+      expect(report.totalKm).toBe(52);
+      expect(report.gpsKm).toBe(30);
+      expect(report.manualKm).toBe(22);
+      expect(report.overCount).toBe(1);
+    });
+
+    it("a copied GPS trip is manual", () => {
+      expect(
+        tripsForRepeat([
+          {
+            from: "Hem",
+            to: "A",
+            purpose: "P",
+            km: 12,
+            source: "gps",
+            gpsKm: 12,
+          },
+        ])[0],
+      ).toMatchObject({ source: "manual", gpsKm: null });
+    });
   });
 });
