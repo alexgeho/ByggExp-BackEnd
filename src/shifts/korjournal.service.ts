@@ -274,7 +274,10 @@ export class KorjournalService {
       "",
       data.totalKm,
       "",
-      data.gpsKm,
+      // Sum of the column above (what the phone measured); the GPS-confirmed
+      // km (never more than entered) are in the note below.
+      Math.round(data.rows.reduce((sum, r) => sum + (r.gpsKm || 0), 0) * 10) /
+        10,
       ...(showCo2 ? [data.totalCo2Kg] : []),
     ]).font = { bold: true };
     ws.addRow([]);
