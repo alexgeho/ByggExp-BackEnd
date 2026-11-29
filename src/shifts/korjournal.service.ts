@@ -22,6 +22,8 @@ import { ShiftsService } from "./shifts.service";
 import {
   buildKorjournalHtml,
   ESTIMATED_NOTE,
+  GPS_NOTE,
+  sourceLabel,
 } from "./templates/korjournal-pdf.template";
 
 type AuthUser = Parameters<ShiftsService["buildAccessibleShiftFilter"]>[0];
@@ -244,6 +246,8 @@ export class KorjournalService {
       "Mätare start",
       "Mätare slut",
       "Km",
+      "Källa",
+      "GPS km",
       ...(showCo2 ? ["CO₂ kg"] : []),
     ]);
     header.font = { bold: true };
@@ -256,6 +260,8 @@ export class KorjournalService {
         r.odometerStart,
         r.odometerEnd,
         r.km,
+        sourceLabel(r),
+        r.gpsKm,
         ...(showCo2 ? [r.co2Kg] : []),
       ]);
     }
@@ -267,9 +273,14 @@ export class KorjournalService {
       "",
       "",
       data.totalKm,
+      "",
+      data.gpsKm,
       ...(showCo2 ? [data.totalCo2Kg] : []),
     ]).font = { bold: true };
     ws.addRow([]);
+    ws.addRow([
+      `${GPS_NOTE} GPS-bekräftat ${data.gpsKm} km, manuellt ${data.manualKm} km.`,
+    ]);
     ws.addRow([`Kvitton samma dagar: ${data.receiptsTotal} kr`]);
     if (data.rows.some((r) => r.estimated)) {
       ws.addRow([ESTIMATED_NOTE]);

@@ -8,6 +8,9 @@ const base = {
   to: "2026-11-30",
   generatedAt: "2026-11-27 20:00",
   receiptsTotal: 1234.5,
+  gpsKm: 0,
+  manualKm: 0,
+  overCount: 0,
 };
 
 describe("körjournal PDF", () => {
@@ -24,6 +27,8 @@ describe("körjournal PDF", () => {
           odometerStart: 1000,
           odometerEnd: 1012,
           co2Kg: 1.5,
+          gpsKm: null,
+          check: "manual" as const,
           estimated: true,
         },
       ],
@@ -52,5 +57,35 @@ describe("körjournal PDF", () => {
   it("formats numbers the Swedish way", () => {
     expect(svNumber(null)).toBe("—");
     expect(svNumber(1.25, 2)).toBe("1,25");
+  });
+
+  it("shows the source: GPS, GPS ↑ when more km than measured, Manuell", () => {
+    const row = {
+      date: "2026-11-29",
+      from: "Hem",
+      to: "A",
+      purpose: "P",
+      odometerStart: null,
+      odometerEnd: null,
+      co2Kg: null,
+      estimated: false,
+    };
+    const html = buildKorjournalHtml({
+      ...base,
+      rows: [
+        { ...row, km: 20, gpsKm: 20, check: "gps" as const },
+        { ...row, km: 30, gpsKm: 12.5, check: "gps-over" as const },
+        { ...row, km: 5, gpsKm: null, check: "manual" as const },
+      ],
+      totalKm: 55,
+      totalCo2Kg: null,
+      gpsKm: 32.5,
+      manualKm: 22.5,
+      overCount: 1,
+    });
+    expect(html).toContain("<th>Källa</th>");
+    expect(html).toContain("GPS ↑ 12,5");
+    expect(html).toContain("Manuell");
+    expect(html).toContain("GPS-bekräftat 32,5 km, manuellt 22,5 km, 1 resor");
   });
 });

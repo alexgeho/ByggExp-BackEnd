@@ -1,5 +1,7 @@
 import { Transform } from "class-transformer";
 import {
+  IsDateString,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -53,4 +55,23 @@ export class TripDto {
   @Max(9_999_999)
   @IsOptional()
   odometerEnd?: number | null;
+
+  @IsIn(["manual", "gps"])
+  @IsOptional()
+  source?: "manual" | "gps";
+
+  @Transform(decimal)
+  @IsNumber()
+  @Min(0)
+  @Max(2000)
+  @IsOptional()
+  gpsKm?: number | null;
+
+  @IsDateString()
+  @IsOptional()
+  startedAt?: string | null;
+
+  @IsDateString()
+  @IsOptional()
+  endedAt?: string | null;
 }

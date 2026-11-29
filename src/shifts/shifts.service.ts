@@ -2460,6 +2460,9 @@ export class ShiftsService {
       obStatus: shift.obStatus || null,
       travelKm: shift.travelKm || 0,
       trips: shift.trips || [],
+      // Tells the app this server keeps GPS-measured trips (older servers
+      // would strip the measurement).
+      tripsGps: true,
       travelMinutes: shift.travelMinutes || 0,
       perDiem: shift.perDiem || "none",
       dayNote: shift.dayNote || "",

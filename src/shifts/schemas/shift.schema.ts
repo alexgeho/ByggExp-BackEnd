@@ -154,6 +154,13 @@ export class Shift {
         km: { type: Number, default: 0 },
         odometerStart: { type: Number, default: null },
         odometerEnd: { type: Number, default: null },
+        // GPS körjournal: the phone measured the trip (gpsKm) while the worker
+        // drove; only the km and the start/end address leave the phone, never
+        // the route. km may still be edited — the report shows the difference.
+        source: { type: String, default: "manual" }, // manual | gps
+        gpsKm: { type: Number, default: null },
+        startedAt: { type: Date, default: null },
+        endedAt: { type: Date, default: null },
       },
     ],
     default: [],
@@ -216,6 +223,10 @@ export type ShiftTrip = {
   km: number;
   odometerStart?: number | null;
   odometerEnd?: number | null;
+  source?: "manual" | "gps";
+  gpsKm?: number | null;
+  startedAt?: Date | null;
+  endedAt?: Date | null;
 };
 
 export const ShiftSchema = SchemaFactory.createForClass(Shift);
