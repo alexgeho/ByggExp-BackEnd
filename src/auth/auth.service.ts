@@ -187,7 +187,12 @@ export class AuthService {
   }
 
   private static readonly TRIAL_DAYS = 14;
-  private static readonly TRIAL_MAX_USERS = 10;
+  // Trial seats = 10 workers + 2 admins (Alexander 02.12); the seat check
+  // counts everyone, admins included.
+  private static readonly TRIAL_WORKERS = 10;
+  private static readonly TRIAL_ADMINS = 2;
+  private static readonly TRIAL_MAX_USERS =
+    AuthService.TRIAL_WORKERS + AuthService.TRIAL_ADMINS;
 
   // Step 1 of sign-up: DON'T create the company yet. Validate, store a pending
   // registration (with the user's chosen password hashed) and email a 6-digit
@@ -372,6 +377,14 @@ export class AuthService {
           this.mailService.sendCompanyWelcomeEmail({
             ...opts,
             trialDays: AuthService.TRIAL_DAYS,
+            // Regular trial: "10 arbetare + 2 admin"; a plan with its own
+            // seat count keeps "upp till N användare".
+            ...(opts.maxUsers === AuthService.TRIAL_MAX_USERS
+              ? {
+                  workers: AuthService.TRIAL_WORKERS,
+                  admins: AuthService.TRIAL_ADMINS,
+                }
+              : {}),
           }),
       ],
       [

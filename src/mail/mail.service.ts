@@ -455,16 +455,23 @@ export class MailService {
     companyName: string;
     trialDays: number;
     maxUsers: number;
+    /** Regular trial: shown as "10 arbetare + 2 admin" instead of a total. */
+    workers?: number;
+    admins?: number;
   }): Promise<void> {
     // First emails to OUR customer (the company admin) are Swedish-first.
     const adminLink = this.getWebAppUrl();
+    const seats =
+      opts.workers && opts.admins
+        ? `${opts.workers} arbetare + ${opts.admins} admin`
+        : `upp till ${opts.maxUsers} användare`;
     const name = this.escapeHtml(opts.name || "där");
     const companyName = this.escapeHtml(opts.companyName || "ditt företag");
     const subject = "Välkommen till ByggExp — din provperiod har börjat";
     const text = [
       `Hej ${opts.name || "där"},`,
       "",
-      `Ditt företag ${opts.companyName || ""} är uppsatt på ByggExp och din ${opts.trialDays} dagar långa gratis provperiod har börjat (upp till ${opts.maxUsers} användare).`,
+      `Ditt företag ${opts.companyName || ""} är uppsatt på ByggExp och din ${opts.trialDays} dagar långa gratis provperiod har börjat (${seats}).`,
       "",
       "Logga in i mobilappen och i webbadmin med din e-post och lösenordet du valde.",
       "",
@@ -474,7 +481,7 @@ export class MailService {
     ].join("\n");
     const html = this.brandedHtml(`
       <p style="margin:0 0 12px;">Hej ${name},</p>
-      <p style="margin:0 0 12px;">Ditt företag <strong>${companyName}</strong> är uppsatt på <strong>ByggExp</strong> och din <strong>${opts.trialDays} dagar långa gratis provperiod</strong> har börjat (upp till <strong>${opts.maxUsers} användare</strong>).</p>
+      <p style="margin:0 0 12px;">Ditt företag <strong>${companyName}</strong> är uppsatt på <strong>ByggExp</strong> och din <strong>${opts.trialDays} dagar långa gratis provperiod</strong> har börjat (<strong>${seats}</strong>).</p>
       <p style="margin:0 0 20px;">Logga in i mobilappen och i webbadmin med din e-post och lösenordet du valde vid registreringen.</p>
       <p style="margin:0 0 20px;"><a href="${adminLink}" style="display:inline-block;text-align:center;background:#3183ff;color:#ffffff;text-decoration:none;padding:14px 22px;border-radius:24px;font-weight:600;">Logga in i webbadmin</a></p>
       <p style="margin:0;">Välkommen ombord!</p>

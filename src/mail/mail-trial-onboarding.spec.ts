@@ -32,6 +32,23 @@ describe("MailService.sendTrialOnboardingEmail", () => {
     expect(mail.text).not.toMatch(/separat mejl/);
   });
 
+  it("welcome mail shows the trial seats as workers + admins", async () => {
+    const { svc, sendMail } = make();
+    await svc.sendCompanyWelcomeEmail({
+      email: "anna@firma.se",
+      name: "Anna",
+      companyName: "Firma AB",
+      trialDays: 14,
+      maxUsers: 12,
+      workers: 10,
+      admins: 2,
+    });
+    const mail = sendMail.mock.calls[0][0];
+    expect(mail.text).toContain("(10 arbetare + 2 admin)");
+    expect(mail.html).toContain("10 arbetare + 2 admin");
+    expect(mail.text).not.toContain("användare");
+  });
+
   it("notifies the owner about a new trial", async () => {
     const { svc, sendMail } = make();
     await svc.sendTrialStartedNotice({
