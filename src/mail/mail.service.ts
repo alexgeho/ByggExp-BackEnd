@@ -16,6 +16,43 @@ import {
   loginCodeCopy,
 } from "./email-copy";
 
+// Trial onboarding mail (sendTrialOnboardingEmail): links and signature from
+// Alexander's onboarding mail of 2026-11-17.
+export const TRIAL_APP_LINKS = {
+  ios: "https://apps.apple.com/se/app/id6748280779",
+  android: "https://play.google.com/store/apps/details?id=se.byggexp.app",
+};
+export const TRIAL_ONBOARDING_VIDEOS = [
+  {
+    intro: "Kom igång med webbpanelen:",
+    title:
+      "Kom igång med ByggExp – webbpanelen från noll | projekt, personal, tid & faktura",
+    url: "https://www.youtube.com/watch?v=HkRU1-SefQw",
+  },
+  {
+    intro:
+      "Kom igång med appen – projekt, personal, uppgifter, verktyg och tid. Steg 1 av 2",
+    title: "Kom igång med ByggExp-appen – steg för steg | Admin, video 1 av 2",
+    url: "https://www.youtube.com/watch?v=9bAk4P3wwI8",
+  },
+  {
+    intro: "Skapa och skicka din första faktura. Steg 2 av 2",
+    title: "Kom igång med ByggExp-appen – steg för steg | Admin, video 2 av 2",
+    url: "https://www.youtube.com/watch?v=9-x-RNedgXw",
+  },
+  {
+    intro: "För dina anställda – så rapporterar de sin tid.",
+    title: "Kom igång med ByggExp-appen för anställda – rapportera din tid",
+    url: "https://www.youtube.com/watch?v=Q1kl0m_bnvM",
+  },
+];
+export const TRIAL_SIGNATURE = [
+  "Alexander Gerhard",
+  "Rådgivare, ByggExp.se",
+  "070-757 75 75 · 08-446 821 58",
+];
+const TRIAL_REPLY_TO = "alexander@byggexp.se";
+
 type DemoRequestPayload = {
   name: string;
   email: string;
@@ -456,6 +493,103 @@ export class MailService {
       html,
       attachments: this.brandedAttachments(),
     });
+  }
+
+  // Second mail after a self-serve trial starts (sent right after the welcome
+  // mail): app links + the "Kom igång" videos. Text = Alexander's own
+  // onboarding mail ("ByggExp - Onboarding", 2026-11-17); replies go to him.
+  // Factual only — no sales lines (owner rule for client mails).
+  async sendTrialOnboardingEmail(opts: {
+    email: string;
+    name: string;
+  }): Promise<void> {
+    const first = (opts.name || "").trim().split(/\s+/)[0] || "";
+    const adminLink = this.getWebAppUrl();
+    const subject = "ByggExp - Onboarding";
+    const videos = TRIAL_ONBOARDING_VIDEOS;
+    const text = [
+      `Hej${first ? ` ${first}` : ""}!`,
+      "",
+      "Tack för att du vill testa ByggExp – nu är ditt konto klart. Logga in med din e-post och lösenordet du valde: på datorn på " +
+        adminLink +
+        ", i mobilen i appen.",
+      "",
+      "Just nu utvecklar vi aktivt nya funktioner. Om du upptäcker något som inte fungerar som det ska, hör gärna av dig till oss. Skicka också gärna dina önskemål om hur befintliga funktioner kan bli enklare att använda, så fixar vi det.",
+      "",
+      "Ladda ner appen",
+      `iPhone: ${TRIAL_APP_LINKS.ios}`,
+      `Android: ${TRIAL_APP_LINKS.android}`,
+      "",
+      "Kom igång – korta videor, steg för steg",
+      "Vi har gjort en kort videoserie som visar allt du behöver för att komma igång.",
+      "",
+      ...videos.flatMap((v, i) => [`${i + 1}. ${v.intro}`, v.url, ""]),
+      "Lycka till!",
+      "",
+      ...TRIAL_SIGNATURE,
+    ].join("\n");
+    const link = (href: string, label: string) =>
+      `<a href="${href}" style="color:#3183ff;">${this.escapeHtml(label)}</a>`;
+    const html = this.brandedHtml(`
+      <p style="margin:0 0 12px;">Hej${first ? ` ${this.escapeHtml(first)}` : ""}!</p>
+      <p style="margin:0 0 12px;">Tack för att du vill testa ByggExp – nu är ditt konto klart. Logga in med din e-post och lösenordet du valde: på datorn på ${link(adminLink, adminLink.replace(/^https?:\/\//, ""))}, i mobilen i appen.</p>
+      <p style="margin:0 0 20px;">Just nu utvecklar vi aktivt nya funktioner. Om du upptäcker något som inte fungerar som det ska, hör gärna av dig till oss. Skicka också gärna dina önskemål om hur befintliga funktioner kan bli enklare att använda, så fixar vi det.</p>
+      <p style="margin:0 0 6px;"><strong>Ladda ner appen</strong></p>
+      <p style="margin:0 0 20px;">iPhone: ${link(TRIAL_APP_LINKS.ios, "App Store")}<br />Android: ${link(TRIAL_APP_LINKS.android, "Google Play")}</p>
+      <p style="margin:0 0 6px;"><strong>Kom igång – korta videor, steg för steg</strong></p>
+      <p style="margin:0 0 12px;">Vi har gjort en kort videoserie som visar allt du behöver för att komma igång.</p>
+      ${videos
+        .map(
+          (v, i) =>
+            `<p style="margin:0 0 12px;">${i + 1}. ${this.escapeHtml(v.intro)}<br />${link(v.url, v.title)}</p>`,
+        )
+        .join("")}
+      <p style="margin:8px 0 16px;">Lycka till!</p>
+      <p style="margin:0;">${TRIAL_SIGNATURE.map((l) => this.escapeHtml(l)).join("<br />")}</p>
+    `);
+
+    if (!this.transporter) {
+      this.logger.log(`Trial onboarding mail for ${opts.email} (no SMTP)`);
+      return;
+    }
+
+    await this.transporter.sendMail({
+      from: this.getFromAddress(),
+      to: opts.email,
+      replyTo: TRIAL_REPLY_TO,
+      subject,
+      text,
+      html,
+      attachments: this.brandedAttachments(),
+    });
+  }
+
+  // Tells the owner a company started a trial on its own (site button).
+  async sendTrialStartedNotice(opts: {
+    email: string;
+    name: string;
+    companyName: string;
+    trialEndsAt: Date;
+  }): Promise<void> {
+    if (!this.transporter) return;
+    const end = opts.trialEndsAt.toLocaleDateString("sv-SE", {
+      timeZone: "Europe/Stockholm",
+    });
+    const rows = [
+      `Företag: ${opts.companyName}`,
+      `Namn: ${opts.name}`,
+      `E-post: ${opts.email}`,
+      `Provperiod till: ${end}`,
+    ];
+    for (const to of this.getDemoRequestRecipients())
+      await this.transporter.sendMail({
+        from: this.getFromAddress(),
+        to,
+        replyTo: opts.email,
+        subject: `Ny provperiod: ${opts.companyName}`,
+        text: rows.join("\n"),
+        html: `<p>${rows.map((r) => this.escapeHtml(r)).join("<br />")}</p>`,
+      });
   }
 
   // Sent at sign-up step 1: a link the user clicks to confirm their email. The

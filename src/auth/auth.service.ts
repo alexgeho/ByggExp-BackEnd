@@ -355,6 +355,29 @@ export class AuthService {
       this.logger.error(`Failed to send welcome email: ${String(error)}`);
     }
 
+    // Separate mail with the app links and the "Kom igång" videos, and a note
+    // to the owner that a company started a trial on its own.
+    try {
+      await this.mailService.sendTrialOnboardingEmail({
+        email: pending.email,
+        name: admin.name,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to send onboarding email: ${String(error)}`);
+    }
+    try {
+      await this.mailService.sendTrialStartedNotice({
+        email: pending.email,
+        name: admin.name,
+        companyName: pending.companyName,
+        trialEndsAt: new Date(
+          Date.now() + AuthService.TRIAL_DAYS * 24 * 60 * 60 * 1000,
+        ),
+      });
+    } catch (error) {
+      this.logger.error(`Failed to send trial notice: ${String(error)}`);
+    }
+
     // Single-use magic code the app consumes via the deep link to sign in.
     const magicLoginCode =
       await this.usersService.createMagicLoginCode(adminId);
