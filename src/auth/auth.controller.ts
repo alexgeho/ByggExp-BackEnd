@@ -284,6 +284,12 @@ function passwordFormHtml(
         var c = document.getElementById('confirm').value;
         if (p.length < 6) { alert(ERR_SHORT); return false; }
         if (p !== c) { alert(ERR_MISMATCH); return false; }
+        // One submit only: a second click arrives after the first already
+        // created the account and used up the link → "link expired".
+        if (window.__sent) return false;
+        window.__sent = true;
+        var b = document.querySelector('button[type=submit]');
+        if (b) { b.disabled = true; b.style.opacity = '0.6'; }
         return true;
       }
     </script>

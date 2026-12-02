@@ -340,49 +340,68 @@ export class AuthService {
 
     const adminId = admin._id ? admin._id.toString() : admin.id;
 
-    // Welcome email pointing to the web admin panel. They sign in there (and in
-    // the app) with the email + password they chose — no magic code needed, so
-    // it can't clash with the app's sign-in code below.
-    try {
-      await this.mailService.sendCompanyWelcomeEmail({
-        email: pending.email,
-        name: admin.name,
-        companyName: pending.companyName,
-        trialDays: AuthService.TRIAL_DAYS,
-        maxUsers: trialMaxUsers,
-      });
-    } catch (error) {
-      this.logger.error(`Failed to send welcome email: ${String(error)}`);
-    }
-
-    // Separate mail with the app links and the "Kom igång" videos, and a note
-    // to the owner that a company started a trial on its own.
-    try {
-      await this.mailService.sendTrialOnboardingEmail({
-        email: pending.email,
-        name: admin.name,
-      });
-    } catch (error) {
-      this.logger.error(`Failed to send onboarding email: ${String(error)}`);
-    }
-    try {
-      await this.mailService.sendTrialStartedNotice({
-        email: pending.email,
-        name: admin.name,
-        companyName: pending.companyName,
-        trialEndsAt: new Date(
-          Date.now() + AuthService.TRIAL_DAYS * 24 * 60 * 60 * 1000,
-        ),
-      });
-    } catch (error) {
-      this.logger.error(`Failed to send trial notice: ${String(error)}`);
-    }
+    // Mails go out in the background (in this order) so the password page
+    // answers at once — a slow reply made people click "Skapa konto" again and
+    // the second click showed "link expired" (owner 02.12).
+    void this.sendTrialMails({
+      email: pending.email,
+      name: admin.name,
+      companyName: pending.companyName,
+      maxUsers: trialMaxUsers,
+    });
 
     // Single-use magic code the app consumes via the deep link to sign in.
     const magicLoginCode =
       await this.usersService.createMagicLoginCode(adminId);
 
     return { magicLoginCode };
+  }
+
+  // Welcome mail (sign-in on web + app), then the separate onboarding mail with
+  // the app links and "Kom igång" videos, then a note to the owner. Never throws.
+  private async sendTrialMails(opts: {
+    email: string;
+    name: string;
+    companyName: string;
+    maxUsers: number;
+  }) {
+    const steps: [string, () => Promise<void>][] = [
+      [
+        "welcome",
+        () =>
+          this.mailService.sendCompanyWelcomeEmail({
+            ...opts,
+            trialDays: AuthService.TRIAL_DAYS,
+          }),
+      ],
+      [
+        "onboarding",
+        () =>
+          this.mailService.sendTrialOnboardingEmail({
+            email: opts.email,
+            name: opts.name,
+          }),
+      ],
+      [
+        "trial notice",
+        () =>
+          this.mailService.sendTrialStartedNotice({
+            email: opts.email,
+            name: opts.name,
+            companyName: opts.companyName,
+            trialEndsAt: new Date(
+              Date.now() + AuthService.TRIAL_DAYS * 24 * 60 * 60 * 1000,
+            ),
+          }),
+      ],
+    ];
+    for (const [what, send] of steps) {
+      try {
+        await send();
+      } catch (error) {
+        this.logger.error(`Failed to send ${what} email: ${String(error)}`);
+      }
+    }
   }
 
   // Store where the sign-up came from on the company, plus the latest mailer
