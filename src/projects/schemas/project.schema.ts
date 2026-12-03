@@ -94,8 +94,10 @@ export class Project {
 
   // Kind of job: a normal project or a work order (service, installation,
   // jour call-out, warranty). Used to filter the list and follow up profit.
+  // "trip" (Resa, owner 03.12): driving, not work on a site — in the app the
+  // worker on it gets one round button that starts and ends a GPS trip.
   @Prop({
-    enum: ["project", "service", "installation", "jour", "garanti"],
+    enum: ["project", "service", "installation", "jour", "garanti", "trip"],
     default: "project",
   })
   orderType: string;

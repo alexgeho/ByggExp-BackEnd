@@ -169,7 +169,7 @@ export class CreateProjectDto {
   littera?: string;
 
   @IsOptional()
-  @IsEnum(["project", "service", "installation", "jour", "garanti"])
+  @IsEnum(["project", "service", "installation", "jour", "garanti", "trip"])
   orderType?: string;
 
   @IsOptional()
