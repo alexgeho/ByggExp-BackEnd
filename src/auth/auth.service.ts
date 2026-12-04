@@ -24,6 +24,7 @@ import { CompanyService } from "../company/company.service";
 import { RegisterCompanyWithAdminDto } from "../company/dto/register-company-with-admin.dto";
 import { RegisterCompanyPublicDto } from "./dto/register-company-public.dto";
 import { sanitizeSignupSource } from "./signup-source";
+import { signupNames } from "./signup-names";
 import { sendGaEvent } from "../analytics/ga-measurement";
 import { Company, CompanyDocument } from "../company/schemas/company.schema";
 import {
@@ -187,7 +188,12 @@ export class AuthService {
   }
 
   private static readonly TRIAL_DAYS = 14;
-  private static readonly TRIAL_MAX_USERS = 10;
+  // Trial seats = 10 workers + 2 admins (Alexander 02.12); the seat check
+  // counts everyone, admins included.
+  private static readonly TRIAL_WORKERS = 10;
+  private static readonly TRIAL_ADMINS = 2;
+  private static readonly TRIAL_MAX_USERS =
+    AuthService.TRIAL_WORKERS + AuthService.TRIAL_ADMINS;
 
   // Step 1 of sign-up: DON'T create the company yet. Validate, store a pending
   // registration (with the user's chosen password hashed) and email a 6-digit
@@ -213,8 +219,12 @@ export class AuthService {
       email,
     }));
 
-    const companyName = dto.companyName.trim();
-    const userName = (dto.userName || dto.companyName).trim();
+    // Both names are optional (owner 04.12) — filled from the e-mail if empty.
+    const { companyName, userName } = signupNames({
+      email,
+      companyName: dto.companyName,
+      userName: dto.userName || dto.companyName,
+    });
     const plainToken = randomBytes(32).toString("hex");
     const codeHash = createHash("sha256").update(plainToken).digest("hex");
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -340,26 +350,76 @@ export class AuthService {
 
     const adminId = admin._id ? admin._id.toString() : admin.id;
 
-    // Welcome email pointing to the web admin panel. They sign in there (and in
-    // the app) with the email + password they chose — no magic code needed, so
-    // it can't clash with the app's sign-in code below.
-    try {
-      await this.mailService.sendCompanyWelcomeEmail({
-        email: pending.email,
-        name: admin.name,
-        companyName: pending.companyName,
-        trialDays: AuthService.TRIAL_DAYS,
-        maxUsers: trialMaxUsers,
-      });
-    } catch (error) {
-      this.logger.error(`Failed to send welcome email: ${String(error)}`);
-    }
+    // Mails go out in the background (in this order) so the password page
+    // answers at once — a slow reply made people click "Skapa konto" again and
+    // the second click showed "link expired" (owner 02.12).
+    void this.sendTrialMails({
+      email: pending.email,
+      name: admin.name,
+      companyName: pending.companyName,
+      maxUsers: trialMaxUsers,
+    });
 
     // Single-use magic code the app consumes via the deep link to sign in.
     const magicLoginCode =
       await this.usersService.createMagicLoginCode(adminId);
 
     return { magicLoginCode };
+  }
+
+  // Welcome mail (sign-in on web + app), then the separate onboarding mail with
+  // the app links and "Kom igång" videos, then a note to the owner. Never throws.
+  private async sendTrialMails(opts: {
+    email: string;
+    name: string;
+    companyName: string;
+    maxUsers: number;
+  }) {
+    const steps: [string, () => Promise<void>][] = [
+      [
+        "welcome",
+        () =>
+          this.mailService.sendCompanyWelcomeEmail({
+            ...opts,
+            trialDays: AuthService.TRIAL_DAYS,
+            // Regular trial: "10 arbetare + 2 admin"; a plan with its own
+            // seat count keeps "upp till N användare".
+            ...(opts.maxUsers === AuthService.TRIAL_MAX_USERS
+              ? {
+                  workers: AuthService.TRIAL_WORKERS,
+                  admins: AuthService.TRIAL_ADMINS,
+                }
+              : {}),
+          }),
+      ],
+      [
+        "onboarding",
+        () =>
+          this.mailService.sendTrialOnboardingEmail({
+            email: opts.email,
+            name: opts.name,
+          }),
+      ],
+      [
+        "trial notice",
+        () =>
+          this.mailService.sendTrialStartedNotice({
+            email: opts.email,
+            name: opts.name,
+            companyName: opts.companyName,
+            trialEndsAt: new Date(
+              Date.now() + AuthService.TRIAL_DAYS * 24 * 60 * 60 * 1000,
+            ),
+          }),
+      ],
+    ];
+    for (const [what, send] of steps) {
+      try {
+        await send();
+      } catch (error) {
+        this.logger.error(`Failed to send ${what} email: ${String(error)}`);
+      }
+    }
   }
 
   // Store where the sign-up came from on the company, plus the latest mailer

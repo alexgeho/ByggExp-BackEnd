@@ -10,9 +10,10 @@ import {
 // Minimal-friction sign-up: just a name (person or company) + email. The user
 // chooses a password later, on the page opened from the confirmation link.
 export class RegisterCompanyPublicDto {
+  // Optional (owner 04.12): empty → made from the e-mail (auth/signup-names).
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  companyName: string;
+  companyName?: string;
 
   @IsEmail()
   @IsNotEmpty()
