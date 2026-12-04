@@ -24,6 +24,7 @@ import { CompanyService } from "../company/company.service";
 import { RegisterCompanyWithAdminDto } from "../company/dto/register-company-with-admin.dto";
 import { RegisterCompanyPublicDto } from "./dto/register-company-public.dto";
 import { sanitizeSignupSource } from "./signup-source";
+import { signupNames } from "./signup-names";
 import { sendGaEvent } from "../analytics/ga-measurement";
 import { Company, CompanyDocument } from "../company/schemas/company.schema";
 import {
@@ -218,8 +219,12 @@ export class AuthService {
       email,
     }));
 
-    const companyName = dto.companyName.trim();
-    const userName = (dto.userName || dto.companyName).trim();
+    // Both names are optional (owner 04.12) — filled from the e-mail if empty.
+    const { companyName, userName } = signupNames({
+      email,
+      companyName: dto.companyName,
+      userName: dto.userName || dto.companyName,
+    });
     const plainToken = randomBytes(32).toString("hex");
     const codeHash = createHash("sha256").update(plainToken).digest("hex");
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
