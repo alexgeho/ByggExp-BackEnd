@@ -1,6 +1,7 @@
 import { Transform } from "class-transformer";
 import {
   IsDateString,
+  IsObject,
   IsIn,
   IsNumber,
   IsOptional,
@@ -74,4 +75,10 @@ export class TripDto {
   @IsDateString()
   @IsOptional()
   endedAt?: string | null;
+
+  // Route control: the part outside the corridor (cleaned by
+  // korjournal.sanitizeDeviation).
+  @IsObject()
+  @IsOptional()
+  deviation?: Record<string, unknown> | null;
 }

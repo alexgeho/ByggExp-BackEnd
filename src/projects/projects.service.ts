@@ -14,6 +14,7 @@ import { Project, ProjectDocument } from "./schemas/project.schema";
 import { Client, ClientDocument } from "../clients/schemas/client.schema";
 import { Task, TaskDocument } from "../tasks/schemas/task.schema";
 import { CreateProjectDto } from "./dto/create-project.dto";
+import { computeTripRoute } from "./trip-route";
 import { UsersService } from "../users/users.service";
 import { CompanyService } from "../company/company.service";
 import { User, UserRole } from "../users/schemas/user.schema";
@@ -164,9 +165,7 @@ export class ProjectsService {
         return;
       }
     }
-    throw new ForbiddenException(
-      "You can only delete projects you created",
-    );
+    throw new ForbiddenException("You can only delete projects you created");
   }
 
   async assertProjectAccessById(
@@ -348,7 +347,8 @@ export class ProjectsService {
       clientId,
       ownerId,
       projectManagerId,
-      beginningDate: this.cleanProjectDate(createProjectDto.beginningDate) ?? undefined,
+      beginningDate:
+        this.cleanProjectDate(createProjectDto.beginningDate) ?? undefined,
       endDate: this.cleanProjectDate(createProjectDto.endDate) ?? undefined,
     };
   }
@@ -365,7 +365,15 @@ export class ProjectsService {
       createProjectDto,
       currentUser,
     );
-    const createdProject = new this.projectModel(resolvedProjectDto);
+    const tripRoute = await this.tripRouteFor(createProjectDto, {
+      orderType: resolvedProjectDto.orderType,
+      locationLatitude: resolvedProjectDto.locationLatitude,
+      locationLongitude: resolvedProjectDto.locationLongitude,
+    });
+    const createdProject = new this.projectModel({
+      ...this.withoutTripFields(resolvedProjectDto),
+      ...(tripRoute ? { tripRoute } : {}),
+    });
     const project = await createdProject.save();
 
     await this.companyService.addProject(
@@ -657,7 +665,9 @@ export class ProjectsService {
       // role=Worker restriction is why the "add workers" picker showed nobody
       // for companies whose members aren't tagged as workers.
       if (String(user.companyId) !== String(project.companyId)) {
-        throw new ForbiddenException(`User ${workerId} belongs to another company`);
+        throw new ForbiddenException(
+          `User ${workerId} belongs to another company`,
+        );
       }
 
       if (!project.workers.includes(workerId)) {
@@ -777,11 +787,71 @@ export class ProjectsService {
     return result;
   }
 
+  // Route control on a «Resa» order (owner 05.12): the road from the order's
+  // location to «Till», when both have coordinates. undefined = nothing to do
+  // (no «Till» sent), null = clear the route.
+  private async tripRouteFor(
+    dto: Partial<CreateProjectDto>,
+    project: {
+      orderType?: string;
+      locationLatitude?: number;
+      locationLongitude?: number;
+    },
+  ) {
+    const sent =
+      "tripToLatitude" in dto ||
+      "tripToLongitude" in dto ||
+      "tripToLocation" in dto;
+    if (!sent) return undefined;
+    if (project.orderType !== "trip") return null;
+    if (dto.tripToLatitude == null || dto.tripToLongitude == null) return null;
+    return computeTripRoute(
+      {
+        fromLatitude: project.locationLatitude,
+        fromLongitude: project.locationLongitude,
+        toLocation: dto.tripToLocation,
+        toLatitude: dto.tripToLatitude,
+        toLongitude: dto.tripToLongitude,
+        corridorKm: dto.tripCorridorKm,
+      },
+      {
+        apiKey: process.env.GOOGLE_MAPS_API_KEY?.trim() || "",
+        userAgent: this.geocoderHeaders["User-Agent"],
+        log: (message) => this.logger.warn(message),
+      },
+    );
+  }
+
+  // The trip* inputs are turned into tripRoute; they're never stored as they
+  // are, and tripRoute itself is never taken from the client.
+  private withoutTripFields<T extends object>(dto: T): T {
+    const rest = { ...dto } as Record<string, unknown>;
+    for (const key of [
+      "tripToLocation",
+      "tripToLatitude",
+      "tripToLongitude",
+      "tripCorridorKm",
+      "tripRoute",
+    ]) {
+      delete rest[key];
+    }
+    return rest as T;
+  }
+
   async update(
     id: string,
     updateProjectDto: Partial<CreateProjectDto>,
   ): Promise<Project> {
     const existingProject = await this.findOne(id);
+    const nextTripRoute = await this.tripRouteFor(updateProjectDto, {
+      orderType: updateProjectDto.orderType ?? existingProject.orderType,
+      locationLatitude:
+        updateProjectDto.locationLatitude ?? existingProject.locationLatitude,
+      locationLongitude:
+        updateProjectDto.locationLongitude ?? existingProject.locationLongitude,
+    });
+    const tripRoutePatch =
+      nextTripRoute === undefined ? {} : { tripRoute: nextTripRoute };
     const nextDocuments =
       Array.isArray(updateProjectDto.documents) &&
       updateProjectDto.documents.length > 0
@@ -820,7 +890,8 @@ export class ProjectsService {
       .findByIdAndUpdate(
         id,
         {
-          ...updateProjectDto,
+          ...this.withoutTripFields(updateProjectDto),
+          ...tripRoutePatch,
           ...clientPatch,
           ...datePatch,
           documents: nextDocuments,
@@ -989,7 +1060,9 @@ export class ProjectsService {
     }
     const staff = await this.usersService.findAllByCompany(user.companyId);
     const admin = staff.find((u) => u.role === UserRole.CompanyAdmin);
-    const ownerId = admin ? String((admin as { _id?: unknown })._id) : user.userId;
+    const ownerId = admin
+      ? String((admin as { _id?: unknown })._id)
+      : user.userId;
     await this.projectModel
       .updateOne(
         { companyId: user.companyId, internal: true },

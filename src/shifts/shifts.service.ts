@@ -2463,6 +2463,8 @@ export class ShiftsService {
       // Tells the app this server keeps GPS-measured trips (older servers
       // would strip the measurement).
       tripsGps: true,
+      // …and checks trips against a trip order's planned route (owner 05.12).
+      tripsRoute: true,
       travelMinutes: shift.travelMinutes || 0,
       perDiem: shift.perDiem || "none",
       dayNote: shift.dayNote || "",

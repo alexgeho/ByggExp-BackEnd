@@ -236,3 +236,53 @@ describe("körjournal", () => {
     });
   });
 });
+
+describe("sanitizeDeviation (route control, owner 05.12)", () => {
+  const { sanitizeDeviation, sanitizeTrips } = require("./korjournal");
+
+  it("keeps km, minutes and the points outside, rounded", () => {
+    expect(
+      sanitizeDeviation({
+        km: 7.24,
+        minutes: 19.4,
+        maxDistanceKm: 3.44,
+        points: [
+          [59.123456, 18.123456],
+          ["x", 1],
+          [99, 1],
+        ],
+      }),
+    ).toEqual({
+      km: 7.2,
+      minutes: 19,
+      maxDistanceKm: 3.4,
+      points: [[59.12346, 18.12346]],
+    });
+  });
+
+  it("nothing outside → null", () => {
+    expect(sanitizeDeviation(null)).toBeNull();
+    expect(sanitizeDeviation({ km: 0, minutes: 0, points: [] })).toBeNull();
+  });
+
+  it("only a GPS trip carries a deviation", () => {
+    const [gps, manual] = sanitizeTrips([
+      {
+        from: "A",
+        to: "B",
+        km: 10,
+        source: "gps",
+        gpsKm: 10,
+        deviation: { km: 2, minutes: 5 },
+      },
+      { from: "A", to: "B", km: 10, deviation: { km: 2, minutes: 5 } },
+    ]);
+    expect(gps.deviation).toEqual({
+      km: 2,
+      minutes: 5,
+      maxDistanceKm: 0,
+      points: [],
+    });
+    expect(manual.deviation).toBeNull();
+  });
+});

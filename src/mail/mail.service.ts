@@ -1026,6 +1026,51 @@ export class MailService {
     return { sent: true, to };
   }
 
+  // Route control on a «Resa» order (owner 05.12): the driver left the planned
+  // route's corridor, or came back. Same words as the push. Log-only when
+  // SMTP is unconfigured.
+  async sendTripRouteAlertEmail(
+    to: string | string[],
+    opts: {
+      subject: string;
+      line: string;
+      latitude?: number | null;
+      longitude?: number | null;
+    },
+  ): Promise<void> {
+    const recipients = (Array.isArray(to) ? to : [to])
+      .map((address) => String(address || "").trim())
+      .filter(Boolean);
+    if (!recipients.length) return;
+    const hasPoint =
+      Number.isFinite(Number(opts.latitude)) &&
+      Number.isFinite(Number(opts.longitude));
+    const mapUrl = hasPoint
+      ? `https://www.google.com/maps?q=${Number(opts.latitude)},${Number(opts.longitude)}`
+      : "";
+    const text = mapUrl ? `${opts.line}\n\nKarta: ${mapUrl}` : opts.line;
+    const html =
+      `<p>${this.escapeHtml(opts.line)}</p>` +
+      (mapUrl
+        ? `<p><a href="${this.escapeHtml(mapUrl)}">Visa på kartan</a></p>`
+        : "");
+
+    if (!this.transporter) {
+      this.logger.log(
+        `Trip route alert (SMTP off) → ${recipients.join(", ")}: ${opts.line}`,
+      );
+      return;
+    }
+
+    await this.transporter.sendMail({
+      from: this.getFromAddress(),
+      to: recipients,
+      subject: opts.subject,
+      text,
+      html,
+    });
+  }
+
   // Expiry reminder for an employee certificate. Mirrors the push copy sent by
   // CertificateRemindersService so the two channels read the same. Recipients are
   // the company admin(s) and (optionally) the certificate holder. Log-only when

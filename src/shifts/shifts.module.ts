@@ -15,6 +15,8 @@ import { ShiftEvent, ShiftEventSchema } from "./schemas/shift-event.schema";
 import { ShiftsController } from "./shifts.controller";
 import { ShiftsService } from "./shifts.service";
 import { KorjournalService } from "./korjournal.service";
+import { TripRouteAlertsService } from "./trip-route-alerts.service";
+import { MailModule } from "../mail/mail.module";
 import { Expense, ExpenseSchema } from "../expenses/schemas/expense.schema";
 
 @Module({
@@ -31,9 +33,10 @@ import { Expense, ExpenseSchema } from "../expenses/schemas/expense.schema";
     ]),
     NotificationsModule,
     UsersModule,
+    MailModule,
   ],
   controllers: [ShiftsController],
-  providers: [ShiftsService, KorjournalService],
+  providers: [ShiftsService, KorjournalService, TripRouteAlertsService],
   exports: [ShiftsService],
 })
 export class ShiftsModule {}

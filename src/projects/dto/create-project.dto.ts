@@ -172,6 +172,28 @@ export class CreateProjectDto {
   @IsEnum(["project", "service", "installation", "jour", "garanti", "trip"])
   orderType?: string;
 
+  // Route control on a «Resa» order (owner 05.12): «Till» and the allowed
+  // deviation; Från is the order's location. The server computes the road.
+  @IsString()
+  @IsOptional()
+  @MaxLength(300)
+  tripToLocation?: string;
+
+  @Transform(({ value }) => parseOptionalNumberField(value))
+  @IsNumber()
+  @IsOptional()
+  tripToLatitude?: number;
+
+  @Transform(({ value }) => parseOptionalNumberField(value))
+  @IsNumber()
+  @IsOptional()
+  tripToLongitude?: number;
+
+  @Transform(({ value }) => parseOptionalNumberField(value))
+  @IsNumber()
+  @IsOptional()
+  tripCorridorKm?: number;
+
   @IsOptional()
   @IsString()
   @MaxLength(80)
