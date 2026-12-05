@@ -161,6 +161,18 @@ export class Shift {
         gpsKm: { type: Number, default: null },
         startedAt: { type: Date, default: null },
         endedAt: { type: Date, default: null },
+        // Route control (owner 05.12): only the part driven outside the
+        // planned route's corridor is kept — never the rest of the route.
+        deviation: {
+          type: {
+            _id: false,
+            km: { type: Number, default: 0 },
+            minutes: { type: Number, default: 0 },
+            maxDistanceKm: { type: Number, default: 0 },
+            points: { type: [[Number]], default: [] },
+          },
+          default: null,
+        },
       },
     ],
     default: [],
@@ -227,6 +239,12 @@ export type ShiftTrip = {
   gpsKm?: number | null;
   startedAt?: Date | null;
   endedAt?: Date | null;
+  deviation?: {
+    km: number;
+    minutes: number;
+    maxDistanceKm: number;
+    points: number[][];
+  } | null;
 };
 
 export const ShiftSchema = SchemaFactory.createForClass(Shift);

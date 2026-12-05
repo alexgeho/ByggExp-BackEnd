@@ -33,6 +33,8 @@ import { ResumeShiftDto } from "./dto/resume-shift.dto";
 import { StartShiftDto } from "./dto/start-shift.dto";
 import { ShiftsService } from "./shifts.service";
 import { KorjournalService } from "./korjournal.service";
+import { TripRouteAlertsService } from "./trip-route-alerts.service";
+import { TripRouteEventDto } from "./dto/trip-route-event.dto";
 
 const shiftPhotosStorage = diskStorage({
   destination: "./uploads/shift-photos",
@@ -63,6 +65,7 @@ export class ShiftsController {
   constructor(
     private readonly shiftsService: ShiftsService,
     private readonly korjournalService: KorjournalService,
+    private readonly tripRouteAlerts: TripRouteAlertsService,
   ) {}
 
   @Post("start")
@@ -122,6 +125,20 @@ export class ShiftsController {
       "Content-Length": pdf.length,
     });
     res.end(pdf);
+  }
+
+  // Route control on a «Resa» order (owner 05.12): the driver's phone reports
+  // leaving the planned route's corridor / coming back → push + e-mail to the
+  // boss.
+  @Post("trip-route-event")
+  @Roles(
+    UserRole.SuperAdmin,
+    UserRole.CompanyAdmin,
+    UserRole.ProjectAdmin,
+    UserRole.Worker,
+  )
+  tripRouteEvent(@Request() req, @Body() dto: TripRouteEventDto) {
+    return this.tripRouteAlerts.report(req.user, dto);
   }
 
   // Körjournal (business trips) of one worker; a worker gets their own.

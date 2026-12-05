@@ -102,6 +102,34 @@ export class Project {
   })
   orderType: string;
 
+  // Route control on a «Resa» order (owner 05.12): «Till», the allowed
+  // deviation and the road from the order's location (Från) computed when the
+  // order is saved — see projects/trip-route.ts. Null = no control.
+  @Prop({
+    type: {
+      _id: false,
+      toLocation: { type: String, default: "" },
+      toLatitude: { type: Number },
+      toLongitude: { type: Number },
+      corridorKm: { type: Number, default: 2 },
+      points: { type: [[Number]], default: [] },
+      distanceKm: { type: Number, default: 0 },
+      source: { type: String, default: "" },
+      computedAt: { type: Date },
+    },
+    default: null,
+  })
+  tripRoute?: {
+    toLocation: string;
+    toLatitude: number;
+    toLongitude: number;
+    corridorKm: number;
+    points: number[][];
+    distanceKm: number;
+    source: string;
+    computedAt?: Date;
+  } | null;
+
   // Kind of work the order needs (e.g. "Målare"). Free text matched against a
   // person's profession when staff is assigned.
   @Prop({ type: String, default: "", trim: true })

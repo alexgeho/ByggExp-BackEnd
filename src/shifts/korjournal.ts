@@ -33,6 +33,41 @@ const gpsKmOf = (raw: Record<string, unknown>): number | null => {
     : round1(Math.min(n, 2000));
 };
 
+// Route control (owner 05.12): the part of a GPS trip driven outside the
+// planned route's corridor — km, minutes, how far off at most and the points
+// of that part (for the red piece on the admin's map). Null when none.
+const MAX_DEVIATION_POINTS = 300;
+export function sanitizeDeviation(raw: unknown): ShiftTrip["deviation"] {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown, max: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? round1(Math.min(n, max)) : 0;
+  };
+  const points = Array.isArray(r.points)
+    ? (r.points as unknown[])
+        .slice(0, MAX_DEVIATION_POINTS)
+        .map((p) => (Array.isArray(p) ? [Number(p[0]), Number(p[1])] : null))
+        .filter(
+          (p): p is number[] =>
+            !!p &&
+            Number.isFinite(p[0]) &&
+            Number.isFinite(p[1]) &&
+            Math.abs(p[0]) <= 90 &&
+            Math.abs(p[1]) <= 180,
+        )
+        .map(([lat, lng]) => [
+          Math.round(lat * 1e5) / 1e5,
+          Math.round(lng * 1e5) / 1e5,
+        ])
+    : [];
+  const km = num(r.km, 2000);
+  const minutes = Math.round(num(r.minutes, 24 * 60));
+  const maxDistanceKm = num(r.maxDistanceKm, 2000);
+  if (!km && !minutes && !points.length) return null;
+  return { km, minutes, maxDistanceKm, points };
+}
+
 // Cleans what the app sent: trims text, drops empty rows, takes km from the
 // odometer when km is missing, never lets a negative distance through.
 export function sanitizeTrips(input: unknown): ShiftTrip[] {
@@ -58,6 +93,7 @@ export function sanitizeTrips(input: unknown): ShiftTrip[] {
         gpsKm,
         startedAt: gpsKm === null ? null : date(raw?.startedAt),
         endedAt: gpsKm === null ? null : date(raw?.endedAt),
+        deviation: gpsKm === null ? null : sanitizeDeviation(raw?.deviation),
       };
     })
     .filter((t) => t.km > 0 || t.from || t.to || t.purpose);
