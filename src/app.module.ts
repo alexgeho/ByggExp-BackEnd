@@ -62,6 +62,7 @@ import { NoteRemindersModule } from "./note-reminders/note-reminders.module";
 import { ScanningModule } from "./scanning/scanning.module";
 import { SystemModule } from "./system/system.module";
 import { FortnoxModule } from "./fortnox/fortnox.module";
+import { LeadsModule } from "./leads/leads.module";
 
 @Module({
   imports: [
@@ -113,6 +114,7 @@ import { FortnoxModule } from "./fortnox/fortnox.module";
     ScanningModule,
     SystemModule,
     FortnoxModule,
+    LeadsModule,
     OffersModule,
     ProjektkalkylModule,
     OfferDraftModule,
