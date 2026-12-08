@@ -64,7 +64,7 @@ export function buildDagbokHtml(d: DagbokPdfData): string {
           ${row("Antal på plats", e.crewCount)}
           ${row("Personal", e.personnel)}
           ${row("Utfört arbete", e.workPerformed)}
-          ${row("Avvikelser / hinder", e.deviations)}
+          ${row("ÄTA och hinder", e.deviations)}
           ${row("Leveranser / material", e.materials)}
           ${row("Övrigt", e.notes)}
         </table>
