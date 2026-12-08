@@ -1,4 +1,10 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
+import { InjectModel } from "@nestjs/mongoose";
+import { Model } from "mongoose";
+import {
+  NotifyRecipients,
+  NotifyRecipientsDocument,
+} from "./schemas/notify-recipients.schema";
 import { ConfigService } from "@nestjs/config";
 import nodemailer, { Transporter } from "nodemailer";
 import { existsSync } from "fs";
@@ -70,7 +76,12 @@ export class MailService {
   private readonly logger = new Logger(MailService.name);
   private transporter: Transporter | null = null;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    @Optional()
+    @InjectModel(NotifyRecipients.name)
+    private readonly notifyModel?: Model<NotifyRecipientsDocument>,
+  ) {
     const host = this.configService.get<string>("SMTP_HOST");
     const port = Number(this.configService.get<string>("SMTP_PORT") || 587);
     const user = this.configService.get<string>("SMTP_USER");
@@ -310,7 +321,7 @@ export class MailService {
     });
   }
 
-  getDemoRequestRecipients(): string[] {
+  private getEnvNotifyRecipients(): string[] {
     return (
       this.configService.get<string>("DEMO_REQUEST_RECIPIENTS") ||
       this.configService.get<string>("DEMO_REQUEST_RECIPIENT") ||
@@ -319,6 +330,31 @@ export class MailService {
       .split(",")
       .map((recipient) => recipient.trim())
       .filter(Boolean);
+  }
+
+  // Owner notices (new trial, demo request, unanswered leads) go to the list
+  // the superadmin keeps in Profile; until it is saved once, to the env list.
+  async getDemoRequestRecipients(): Promise<string[]> {
+    const doc = await this.notifyModel
+      ?.findOne({ key: "main" })
+      .lean()
+      .catch(() => null);
+    return doc ? doc.emails : this.getEnvNotifyRecipients();
+  }
+
+  async setNotifyRecipients(emails: string[]): Promise<string[]> {
+    if (!this.notifyModel) return this.getEnvNotifyRecipients();
+    const clean = [
+      ...new Set(
+        (emails || []).map((e) => String(e || "").trim().toLowerCase()),
+      ),
+    ].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    await this.notifyModel.updateOne(
+      { key: "main" },
+      { $set: { emails: clean } },
+      { upsert: true },
+    );
+    return clean;
   }
 
   // Normalise a language/country hint to a supported mail language. Accepts a
@@ -588,7 +624,7 @@ export class MailService {
       `E-post: ${opts.email}`,
       `Provperiod till: ${end}`,
     ];
-    for (const to of this.getDemoRequestRecipients())
+    for (const to of await this.getDemoRequestRecipients())
       await this.transporter.sendMail({
         from: this.getFromAddress(),
         to,
@@ -1123,7 +1159,7 @@ export class MailService {
   }
 
   async sendDemoRequestEmail(payload: DemoRequestPayload): Promise<void> {
-    const recipients = this.getDemoRequestRecipients();
+    const recipients = await this.getDemoRequestRecipients();
     const source = payload.source?.trim() || "byggexp.se";
     const message = payload.message?.trim();
     const channel = payload.channel?.trim();

@@ -750,7 +750,7 @@ export class MailerFunnelService {
         `${m.name || m.email} — ${m.subject || ""}${m.files?.length ? ` (${m.files.length} bilagor)` : ""}`,
     );
     try {
-      for (const to of this.mail.getDemoRequestRecipients())
+      for (const to of await this.mail.getDemoRequestRecipients())
         await this.mail.sendHtmlEmail({
           to,
           subject: `Obesvarade leads: ${due.length}`,
