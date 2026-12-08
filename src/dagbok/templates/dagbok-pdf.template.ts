@@ -8,6 +8,7 @@ export type DagbokPdfEntry = {
   personnel?: string;
   workPerformed?: string;
   deviations?: string;
+  hinder?: string;
   materials?: string;
   notes?: string;
   photoUrls?: string[];
@@ -62,9 +63,10 @@ export function buildDagbokHtml(d: DagbokPdfData): string {
         <table>
           ${row("Väder", weather)}
           ${row("Antal på plats", e.crewCount)}
-          ${row("Personal", e.personnel)}
+          ${row("Personal och timmar", e.personnel)}
           ${row("Utfört arbete", e.workPerformed)}
-          ${row("ÄTA och hinder", e.deviations)}
+          ${row("ÄTA", e.deviations)}
+          ${row("Hinder", e.hinder)}
           ${row("Leveranser / material", e.materials)}
           ${row("Övrigt", e.notes)}
         </table>

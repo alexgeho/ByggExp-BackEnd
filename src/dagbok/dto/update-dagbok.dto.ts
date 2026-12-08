@@ -31,6 +31,10 @@ export class UpdateDagbokDto {
 
   @IsOptional()
   @IsString()
+  hinder?: string;
+
+  @IsOptional()
+  @IsString()
   materials?: string;
 
   @IsOptional()

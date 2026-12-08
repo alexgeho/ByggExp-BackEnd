@@ -35,9 +35,13 @@ export class DagbokEntry {
   @Prop({ default: "" })
   workPerformed: string;
 
-  // Avvikelser / hinder.
+  // ÄTA — ändrings- och tilläggsarbeten (AB 04 kap. 2).
   @Prop({ default: "" })
   deviations: string;
+
+  // Hinder — what stopped or delayed the work (AB 04 kap. 4:3).
+  @Prop({ default: "" })
+  hinder: string;
 
   // Leveranser / material.
   @Prop({ default: "" })

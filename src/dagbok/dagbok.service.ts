@@ -262,6 +262,7 @@ export class DagbokService {
         personnel: e.personnel,
         workPerformed: e.workPerformed,
         deviations: e.deviations,
+        hinder: e.hinder,
         materials: e.materials,
         notes: e.notes,
         photoUrls: (e.photoUrls || []).map((u) => this.absUrl(u)),
