@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Request,
   UseGuards,
 } from "@nestjs/common";
@@ -43,6 +44,21 @@ export class SystemController {
       inboundEmail: this.has("INBOUND_INVOICE_TOKEN"),
       appPublicUrl: this.has("APP_PUBLIC_URL") || this.has("API_PUBLIC_URL"),
     };
+  }
+
+  // Who gets the owner's notices (new trial, demo request, unanswered leads).
+  @Get("notify-recipients")
+  @Roles(UserRole.SuperAdmin)
+  async getNotifyRecipients() {
+    return { emails: await this.mailService.getDemoRequestRecipients() };
+  }
+
+  @Put("notify-recipients")
+  @Roles(UserRole.SuperAdmin)
+  async setNotifyRecipients(@Body() body: { emails?: string[] }) {
+    if (!Array.isArray(body?.emails))
+      throw new BadRequestException("emails must be a list");
+    return { emails: await this.mailService.setNotifyRecipients(body.emails) };
   }
 
   @Post("test-email")
