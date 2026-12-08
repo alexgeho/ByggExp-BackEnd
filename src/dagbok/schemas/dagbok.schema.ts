@@ -51,6 +51,17 @@ export class DagbokEntry {
 
   @Prop({ type: String, ref: "User", default: null })
   createdByUserId?: string | null;
+
+  // Foreman's signature (owner 08.12): who signed the day and when. Editing a
+  // signed entry clears it — the day must be signed again.
+  @Prop({ type: String, ref: "User", default: null })
+  signedByUserId?: string | null;
+
+  @Prop({ default: "" })
+  signedByName: string;
+
+  @Prop({ type: Date, default: null })
+  signedAt?: Date | null;
 }
 
 export const DagbokSchema = SchemaFactory.createForClass(DagbokEntry);
