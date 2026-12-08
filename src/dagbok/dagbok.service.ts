@@ -108,16 +108,18 @@ export class DagbokService {
 
   async update(id: string, dto: UpdateDagbokDto, user: AuthUser) {
     const doc = await this.findOne(id, user);
-    // A signed day whose content changes must be signed again.
-    const changed = Object.entries(dto).some(
-      ([k, v]) =>
-        v !== undefined &&
-        JSON.stringify(v) !==
-          JSON.stringify(
-            (doc as unknown as Record<string, unknown>)[k] ?? null,
-          ),
+    // Only the fields that were sent change (a DTO instance carries the rest
+    // as undefined, which used to wipe them). A signed day whose content
+    // changes must be signed again.
+    const patch = Object.fromEntries(
+      Object.entries(dto).filter(([, v]) => v !== undefined),
     );
-    Object.assign(doc, dto, {
+    const changed = Object.entries(patch).some(
+      ([k, v]) =>
+        JSON.stringify(v) !==
+        JSON.stringify((doc as unknown as Record<string, unknown>)[k] ?? null),
+    );
+    Object.assign(doc, patch, {
       companyId: doc.companyId,
       projectId: doc.projectId,
     });
