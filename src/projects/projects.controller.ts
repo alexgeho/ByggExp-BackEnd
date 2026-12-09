@@ -247,6 +247,21 @@ export class ProjectsController {
     return this.projectsService.findOneWithPopulated(id);
   }
 
+  @Get(":id/subprojects")
+  @Roles(
+    UserRole.SuperAdmin,
+    UserRole.CompanyAdmin,
+    UserRole.ProjectAdmin,
+    UserRole.Worker,
+  )
+  async findSubprojects(
+    @Param("id", ObjectIdPipe) id: string,
+    @Request() req,
+  ): Promise<Project[]> {
+    await this.projectsService.assertProjectAccessById(id, req.user);
+    return this.projectsService.findSubprojects(id);
+  }
+
   @Get(":id")
   @Roles(
     UserRole.SuperAdmin,
@@ -336,6 +351,9 @@ export class ProjectsController {
     @Request() req,
   ): Promise<Project> {
     await this.projectsService.assertProjectAccessById(id, req.user);
+
+    // The parent link is set once, when the sub-project is created.
+    delete (updateProjectDto as { parentProjectId?: string }).parentProjectId;
 
     // Non-superadmin can never move a project to another company via update.
     if (req.user.role !== UserRole.SuperAdmin) {

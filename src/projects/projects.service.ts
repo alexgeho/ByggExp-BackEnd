@@ -365,6 +365,18 @@ export class ProjectsService {
       createProjectDto,
       currentUser,
     );
+    if (resolvedProjectDto.parentProjectId) {
+      const parent = await this.projectModel
+        .findOne({
+          _id: resolvedProjectDto.parentProjectId,
+          companyId: resolvedProjectDto.companyId,
+        })
+        .select("_id")
+        .lean();
+      if (!parent) {
+        throw new BadRequestException("Parent order not found");
+      }
+    }
     const tripRoute = await this.tripRouteFor(createProjectDto, {
       orderType: resolvedProjectDto.orderType,
       locationLatitude: resolvedProjectDto.locationLatitude,
@@ -412,6 +424,14 @@ export class ProjectsService {
 
   async findAll(): Promise<Project[]> {
     return this.projectModel.find().exec();
+  }
+
+  // Sub-projects of one order, in timeline order (start date, then name).
+  async findSubprojects(parentId: string): Promise<Project[]> {
+    return this.projectModel
+      .find({ parentProjectId: parentId })
+      .sort({ beginningDate: 1, createdAt: 1 })
+      .exec();
   }
 
   async findAllByCompany(companyId: string): Promise<Project[]> {

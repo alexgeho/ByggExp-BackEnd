@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsArray,
   IsDateString,
+  IsMongoId,
   IsNumber,
   MaxLength,
   ValidateNested,
@@ -198,6 +199,10 @@ export class CreateProjectDto {
   @IsString()
   @MaxLength(80)
   workType?: string;
+
+  @IsOptional()
+  @IsMongoId()
+  parentProjectId?: string;
 
   @IsDateString()
   @IsOptional()
