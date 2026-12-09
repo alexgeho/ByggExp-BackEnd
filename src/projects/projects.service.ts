@@ -9,6 +9,11 @@ import {
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { cronsDisabled } from "../common/cron.util";
 import { InjectModel } from "@nestjs/mongoose";
+import {
+  PaymentPlan,
+  PaymentPlanDocument,
+  PaymentPlanRowStatus,
+} from "../payment-plans/schemas/payment-plan.schema";
 import { Model } from "mongoose";
 import { Project, ProjectDocument } from "./schemas/project.schema";
 import { Client, ClientDocument } from "../clients/schemas/client.schema";
@@ -46,6 +51,8 @@ export class ProjectsService {
     @InjectModel(Project.name) private projectModel: Model<ProjectDocument>,
     @InjectModel(Client.name) private clientModel: Model<ClientDocument>,
     @InjectModel(Task.name) private taskModel: Model<TaskDocument>,
+    @InjectModel(PaymentPlan.name)
+    private paymentPlanModel: Model<PaymentPlanDocument>,
     private usersService: UsersService,
     private companyService: CompanyService,
   ) {}
@@ -423,7 +430,84 @@ export class ProjectsService {
       }
     }
 
+    if (resolvedProjectDto.parentProjectId) {
+      await this.syncStageMoney(String(resolvedProjectDto.parentProjectId));
+    }
+
     return project;
+  }
+
+  // A stage's budget is the money of the whole order (owner 09.12): the order's
+  // budget is the sum of its stages, and every stage with a budget is a row of
+  // the order's payment plan (amount = budget, due at the stage end). Rows
+  // already invoiced are left as billed; planned rows of removed stages go.
+  async syncStageMoney(parentId?: string | null): Promise<void> {
+    if (!parentId) return;
+    const parent = await this.projectModel
+      .findById(parentId)
+      .select("_id companyId")
+      .lean();
+    if (!parent) return;
+    const stages = await this.projectModel
+      .find({ parentProjectId: String(parentId) })
+      .select("_id name budget endDate")
+      .lean();
+    const total = stages.reduce((sum, st) => sum + (Number(st.budget) || 0), 0);
+    await this.projectModel.updateOne({ _id: parentId }, { budget: total });
+
+    const day = (d?: Date | string | null) =>
+      d
+        ? new Date(new Date(d).getTime() + 12 * 3600 * 1000)
+            .toISOString()
+            .slice(0, 10)
+        : "";
+    const ids = new Set(stages.map((st) => String(st._id)));
+    let plan = await this.paymentPlanModel
+      .findOne({ projectId: String(parentId) })
+      .sort({ createdAt: -1 })
+      .exec();
+    const withBudget = stages.filter((st) => (Number(st.budget) || 0) > 0);
+    if (!plan) {
+      if (!withBudget.length) return;
+      plan = new this.paymentPlanModel({
+        companyId: String(parent.companyId),
+        projectId: String(parentId),
+        contractAmount: total,
+        rows: [],
+      });
+    }
+    const rows = (plan.rows || []).filter(
+      (r) =>
+        !r.subProjectId ||
+        ids.has(String(r.subProjectId)) ||
+        r.status === PaymentPlanRowStatus.Invoiced,
+    );
+    for (const st of withBudget) {
+      const sid = String(st._id);
+      const row = rows.find((r) => String(r.subProjectId || "") === sid);
+      if (row && row.status === PaymentPlanRowStatus.Invoiced) continue;
+      if (row) {
+        row.amount = Number(st.budget) || 0;
+        row.percent = 0;
+        row.plannedDate = day(st.endDate) || row.plannedDate;
+        if (!row.description) row.description = st.name || "";
+      } else {
+        rows.push({
+          description: st.name || "",
+          amount: Number(st.budget) || 0,
+          percent: 0,
+          plannedDate: day(st.endDate),
+          status: PaymentPlanRowStatus.Planned,
+          invoiceNumber: null,
+          note: "",
+          subProjectId: sid,
+        });
+      }
+    }
+    plan.rows = rows;
+    if (!plan.contractAmount) plan.contractAmount = total;
+    plan.markModified("rows");
+    await plan.save();
   }
 
   async findAll(): Promise<Project[]> {
@@ -980,6 +1064,14 @@ export class ProjectsService {
       ]);
     }
 
+    const parentOf = (p: unknown) => {
+      const v = (p as { parentProjectId?: unknown })?.parentProjectId;
+      return v ? this.getEntityId(v) : "";
+    };
+    if (parentOf(existingProject)) {
+      await this.syncStageMoney(parentOf(existingProject));
+    }
+
     return updatedProject;
   }
 
@@ -1022,6 +1114,9 @@ export class ProjectsService {
     // Cascade: remove the project's tasks so none are left orphaned pointing at
     // a deleted project (which previously showed a raw project id in the UI).
     await this.taskModel.deleteMany({ projectId: id }).exec();
+    if (deletedProject.parentProjectId) {
+      await this.syncStageMoney(String(deletedProject.parentProjectId));
+    }
     return deletedProject;
   }
 
