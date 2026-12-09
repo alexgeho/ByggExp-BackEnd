@@ -17,6 +17,7 @@ import { Project, ProjectDocument } from "../projects/schemas/project.schema";
 import { User, UserDocument, UserRole } from "../users/schemas/user.schema";
 import {
   DEFAULT_SHOW,
+  LINK_AUDIENCE,
   SHARE_AUDIENCES,
   ScheduleShare,
   ScheduleShareDocument,
@@ -105,11 +106,11 @@ export class ScheduleShareService {
     };
   }
 
-  // Both links at once — opening «Share» gives them straight away.
+  // The order's one link, made on first open of «Share».
   async list(user: AuthUser, projectId: string) {
     const companyId = await this.ownProject(user, projectId);
     const out: ReturnType<ScheduleShareService["view"]>[] = [];
-    for (const audience of SHARE_AUDIENCES) {
+    for (const audience of [LINK_AUDIENCE]) {
       let share = (await this.shareModel
         .findOne({ projectId, audience })
         .lean()) as ScheduleShare | null;

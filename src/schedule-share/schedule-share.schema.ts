@@ -1,9 +1,10 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { HydratedDocument } from "mongoose";
 
-// Read-only link to an order's schedule (its sub-orders on a timeline), one
-// for the client and one for the crew (owner 09.12). Whoever has the link sees
-// the schedule — no account — and only what the switches allow.
+// Read-only link to an order's schedule (its sub-orders on a timeline). One
+// link per order (owner 09.12: «одна ссылка, и в ней указываем, что
+// показывать»); whoever has it sees the schedule — no account — and only what
+// the switches allow. «crew» stays readable for links made before.
 export type ScheduleShareDocument = HydratedDocument<ScheduleShare>;
 
 export const SHARE_AUDIENCES = ["client", "crew"] as const;
@@ -16,11 +17,14 @@ export type ShareShow = {
   invoices: boolean; // the stage's invoices (amount + status)
 };
 
-// Client: stages, dates and invoices. Crew: stages, dates and who works where.
+// A new link shows stages and dates only; the rest is switched on per order.
 export const DEFAULT_SHOW: Record<ShareAudience, ShareShow> = {
-  client: { people: false, names: false, budget: false, invoices: true },
+  client: { people: false, names: false, budget: false, invoices: false },
   crew: { people: true, names: true, budget: false, invoices: false },
 };
+
+// The audience of the one link an order has.
+export const LINK_AUDIENCE: ShareAudience = "client";
 
 @Schema({ timestamps: true, collection: "schedule_shares" })
 export class ScheduleShare {
