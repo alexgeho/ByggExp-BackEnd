@@ -26,6 +26,7 @@ import { User, UserRole } from "../users/schemas/user.schema";
 import {
   getGoogleMapsApiKey,
   reverseGeocodeWithGoogle,
+  autocompleteAddressesWithGoogle,
   searchAddressesWithGoogle,
 } from "./google-geocoder";
 
@@ -604,6 +605,13 @@ export class ProjectsService {
     const googleApiKey = getGoogleMapsApiKey();
     if (googleApiKey) {
       try {
+        // Several towns for a bare street name first; one exact hit otherwise.
+        const many = await autocompleteAddressesWithGoogle(
+          normalizedQuery,
+          normalizedLimit,
+          googleApiKey,
+        ).catch(() => []);
+        if (many.length > 1) return many;
         return await searchAddressesWithGoogle(
           normalizedQuery,
           normalizedLimit,
