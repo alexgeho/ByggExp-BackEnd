@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  Post,
   Put,
   Request,
   UseGuards,
@@ -31,7 +32,12 @@ export class ScheduleShareController {
     @Request() req,
     @Param("projectId") projectId: string,
     @Param("audience") audience: string,
-    @Body() body: { active?: boolean; show?: Partial<ShareShow> },
+    @Body()
+    body: {
+      active?: boolean;
+      show?: Partial<ShareShow>;
+      clearStrokes?: boolean;
+    },
   ) {
     return this.service.update(req.user, projectId, audience, body);
   }
@@ -46,5 +52,14 @@ export class ScheduleSharePublicController {
   @Get(":token")
   view(@Param("token") token: string) {
     return this.service.publicView(token);
+  }
+
+  // A guest's pencil marks, appended to the link's drawing.
+  @Post(":token/strokes")
+  addStrokes(
+    @Param("token") token: string,
+    @Body() body: { strokes?: unknown },
+  ) {
+    return this.service.addStrokes(token, body?.strokes);
   }
 }

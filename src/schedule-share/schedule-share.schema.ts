@@ -48,7 +48,18 @@ export class ScheduleShare {
 
   @Prop({ type: String, ref: "User", default: null })
   createdByUserId?: string | null;
+
+  // Pencil marks guests draw on the link (owner 09.12). x in days from the
+  // plan's first day (zoom-proof), y in px from the top of the stage rows.
+  @Prop({ type: Array, default: [] })
+  strokes: ShareStroke[];
 }
+
+export type ShareStroke = {
+  color: string;
+  points: [number, number][];
+  at: Date;
+};
 
 export const ScheduleShareSchema = SchemaFactory.createForClass(ScheduleShare);
 ScheduleShareSchema.index({ projectId: 1, audience: 1 }, { unique: true });
