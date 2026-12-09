@@ -1,0 +1,50 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Put,
+  Request,
+  UseGuards,
+} from "@nestjs/common";
+import { AuthGuard } from "@nestjs/passport";
+import { Public } from "../common/decorators/public.decorator";
+import { Roles } from "../common/decorators/roles.decorator";
+import { RolesGuard } from "../common/guards/roles.guard";
+import { UserRole } from "../users/schemas/user.schema";
+import { ScheduleShareService } from "./schedule-share.service";
+import type { ShareShow } from "./schedule-share.schema";
+
+@Controller("projects/:projectId/schedule-shares")
+@UseGuards(AuthGuard("jwt"), RolesGuard)
+@Roles(UserRole.SuperAdmin, UserRole.CompanyAdmin, UserRole.ProjectAdmin)
+export class ScheduleShareController {
+  constructor(private readonly service: ScheduleShareService) {}
+
+  @Get()
+  list(@Request() req, @Param("projectId") projectId: string) {
+    return this.service.list(req.user, projectId);
+  }
+
+  @Put(":audience")
+  update(
+    @Request() req,
+    @Param("projectId") projectId: string,
+    @Param("audience") audience: string,
+    @Body() body: { active?: boolean; show?: Partial<ShareShow> },
+  ) {
+    return this.service.update(req.user, projectId, audience, body);
+  }
+}
+
+// The schedule a link opens — no login, the token is the only key.
+@Public()
+@Controller("public/schedule")
+export class ScheduleSharePublicController {
+  constructor(private readonly service: ScheduleShareService) {}
+
+  @Get(":token")
+  view(@Param("token") token: string) {
+    return this.service.publicView(token);
+  }
+}
