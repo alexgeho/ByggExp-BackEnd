@@ -56,6 +56,7 @@ export class ScheduleShare {
 }
 
 export type ShareStroke = {
+  id?: string;
   color: string;
   points: [number, number][];
   at: Date;
