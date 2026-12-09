@@ -37,6 +37,11 @@ export class PaymentPlanRow {
 
   @Prop({ default: "" })
   note: string;
+
+  // The stage (sub-order) this payment bills for — shown on the schedule at
+  // the stage's end (owner 09.12).
+  @Prop({ type: String, ref: "Project", default: null })
+  subProjectId?: string | null;
 }
 
 const PaymentPlanRowSchema = SchemaFactory.createForClass(PaymentPlanRow);

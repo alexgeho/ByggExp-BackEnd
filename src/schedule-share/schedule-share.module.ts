@@ -1,6 +1,10 @@
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
 import { Company, CompanySchema } from "../company/schemas/company.schema";
+import {
+  PaymentPlan,
+  PaymentPlanSchema,
+} from "../payment-plans/schemas/payment-plan.schema";
 import { Project, ProjectSchema } from "../projects/schemas/project.schema";
 import { User, UserSchema } from "../users/schemas/user.schema";
 import {
@@ -17,6 +21,7 @@ import { ScheduleShareService } from "./schedule-share.service";
       { name: Project.name, schema: ProjectSchema },
       { name: User.name, schema: UserSchema },
       { name: Company.name, schema: CompanySchema },
+      { name: PaymentPlan.name, schema: PaymentPlanSchema },
     ]),
   ],
   controllers: [ScheduleShareController, ScheduleSharePublicController],

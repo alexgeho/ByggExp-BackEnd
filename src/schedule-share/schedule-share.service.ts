@@ -9,6 +9,10 @@ import { InjectModel } from "@nestjs/mongoose";
 import { randomBytes } from "crypto";
 import { Model } from "mongoose";
 import { Company, CompanyDocument } from "../company/schemas/company.schema";
+import {
+  PaymentPlan,
+  PaymentPlanDocument,
+} from "../payment-plans/schemas/payment-plan.schema";
 import { Project, ProjectDocument } from "../projects/schemas/project.schema";
 import { User, UserDocument, UserRole } from "../users/schemas/user.schema";
 import {
@@ -47,6 +51,8 @@ export class ScheduleShareService {
     @InjectModel(Project.name) private projectModel: Model<ProjectDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(Company.name) private companyModel: Model<CompanyDocument>,
+    @InjectModel(PaymentPlan.name)
+    private planModel: Model<PaymentPlanDocument>,
     private config: ConfigService,
   ) {}
 
@@ -188,6 +194,32 @@ export class ScheduleShareService {
       users.forEach((u) => names.set(String(u._id), u.name || ""));
     }
 
+    // Invoices per stage: the order's payment-plan rows tied to a sub-order.
+    const invoicesByStage = new Map<string, Lean[]>();
+    if (show.invoices) {
+      const plans = await this.planModel
+        .find({ projectId: share.projectId })
+        .lean();
+      plans.forEach((plan) =>
+        (plan.rows || []).forEach((row) => {
+          const sid = String(row.subProjectId || "");
+          if (!sid) return;
+          const amount =
+            Number(row.amount) ||
+            ((Number(row.percent) || 0) * (Number(plan.contractAmount) || 0)) /
+              100;
+          const list = invoicesByStage.get(sid) || [];
+          list.push({
+            description: row.description || "",
+            amount: Math.round(amount),
+            plannedDate: row.plannedDate || "",
+            status: row.status,
+          });
+          invoicesByStage.set(sid, list);
+        }),
+      );
+    }
+
     return {
       audience: share.audience,
       companyName: company?.name || "",
@@ -209,6 +241,9 @@ export class ScheduleShareService {
             ? { people: ids.map((id) => names.get(id)).filter(Boolean) }
             : {}),
           ...(show.budget ? { budget: Number(s.budget) || 0 } : {}),
+          ...(show.invoices
+            ? { invoices: invoicesByStage.get(String(s._id)) || [] }
+            : {}),
         };
       }),
     };
