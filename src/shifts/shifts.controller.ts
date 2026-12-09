@@ -351,6 +351,36 @@ export class ShiftsController {
     return this.shiftsService.uploadPhotos(req.user, id, photos);
   }
 
+  // A site photo with a comment onto an ÄTA of the shift's order — the chosen
+  // one, or a new ÄTA when ataId is empty (owner 09.12).
+  @Post(":id/ata-photo")
+  @Roles(
+    UserRole.SuperAdmin,
+    UserRole.CompanyAdmin,
+    UserRole.ProjectAdmin,
+    UserRole.Worker,
+  )
+  @UseInterceptors(
+    FilesInterceptor("photos", 10, { storage: shiftPhotosStorage }),
+  )
+  addAtaPhoto(
+    @Request() req,
+    @Param("id") id: string,
+    @UploadedFiles() files: UploadedPhotoFile[],
+    @Body() body: { ataId?: string; comment?: string },
+  ) {
+    const urls = (files || []).map(
+      (file) => `/uploads/shift-photos/${file.filename}`,
+    );
+    return this.shiftsService.addAtaPhoto(
+      req.user,
+      id,
+      urls,
+      String(body?.comment || "").trim(),
+      body?.ataId ? String(body.ataId) : null,
+    );
+  }
+
   @Get("current")
   @Roles(
     UserRole.SuperAdmin,

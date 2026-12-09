@@ -53,6 +53,28 @@ export class Ata {
   @Prop({ type: String, default: null })
   attachmentUrl?: string | null;
 
+  // Site photos, each with the worker's comment (owner 09.12: a builder takes a
+  // photo in the app and writes what it shows).
+  @Prop({
+    type: [
+      {
+        url: { type: String, required: true },
+        comment: { type: String, default: "" },
+        authorId: { type: String, default: null },
+        authorName: { type: String, default: "" },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    default: [],
+  })
+  photos: {
+    url: string;
+    comment: string;
+    authorId?: string | null;
+    authorName?: string;
+    createdAt?: Date;
+  }[];
+
   @Prop({ type: String, enum: AtaStatus, default: AtaStatus.Registered, index: true })
   status: AtaStatus;
 
