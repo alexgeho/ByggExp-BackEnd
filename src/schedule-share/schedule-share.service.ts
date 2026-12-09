@@ -32,7 +32,11 @@ type Lean = Record<string, unknown>;
 const day = (v: unknown) => {
   if (!v) return "";
   const d = new Date(v as string);
-  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+  // The calendar day in Sweden — a date saved as local midnight is the
+  // previous day in UTC.
+  return Number.isNaN(d.getTime())
+    ? ""
+    : d.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
 };
 
 @Injectable()
