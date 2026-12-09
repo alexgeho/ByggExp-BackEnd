@@ -7,6 +7,10 @@ import { UsersModule } from "../users/users.module";
 import { CompanyModule } from "../company/company.module";
 import { Client, ClientSchema } from "../clients/schemas/client.schema";
 import { Task, TaskSchema } from "../tasks/schemas/task.schema";
+import {
+  PaymentPlan,
+  PaymentPlanSchema,
+} from "../payment-plans/schemas/payment-plan.schema";
 
 @Module({
   imports: [
@@ -14,6 +18,7 @@ import { Task, TaskSchema } from "../tasks/schemas/task.schema";
       { name: Project.name, schema: ProjectSchema },
       { name: Client.name, schema: ClientSchema },
       { name: Task.name, schema: TaskSchema },
+      { name: PaymentPlan.name, schema: PaymentPlanSchema },
     ]),
     UsersModule,
     CompanyModule,

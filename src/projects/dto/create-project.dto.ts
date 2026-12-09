@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsArray,
   IsDateString,
+  IsMongoId,
   IsNumber,
   MaxLength,
   ValidateNested,
@@ -199,6 +200,10 @@ export class CreateProjectDto {
   @MaxLength(80)
   workType?: string;
 
+  @IsOptional()
+  @IsMongoId()
+  parentProjectId?: string;
+
   @IsDateString()
   @IsOptional()
   beginningDate?: Date;
@@ -206,6 +211,10 @@ export class CreateProjectDto {
   @IsDateString()
   @IsOptional()
   endDate?: Date;
+
+  @IsDateString()
+  @IsOptional()
+  plannedEndDate?: Date;
 
   @Transform(({ value }) => parseOptionalNumberField(value))
   @IsNumber()

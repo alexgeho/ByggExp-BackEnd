@@ -11,11 +11,19 @@
 //              profitability). Per-seat like projekt.
 //   egenkontroll — solo tier (from 2026-10-04): only projects + AI
 //              egenkontroll (contract + photos → filled checklist), 1 user.
+//   dagbok   — (from 2026-12-08) only projects + the site diary (Byggdagbok:
+//              app, auto weather, crew from shifts, PDF, client link,
+//              signature). Per-seat.
 // Per-seat tiers use a Stripe *graduated tiered* price (tier 1: up to
 // INCLUDED_SEATS units, flat base fee, 0/unit; tier 2: per-unit fee), so the
 // subscription quantity is simply the company's number of billable users
 // (see BillingService.countBillableSeats).
-export type PlanTier = "faktura" | "projekt" | "komplett" | "egenkontroll";
+export type PlanTier =
+  | "faktura"
+  | "projekt"
+  | "komplett"
+  | "egenkontroll"
+  | "dagbok";
 export type BillingInterval = "monthly" | "yearly";
 
 // Plans sold before 2026-09-25. Not offered in checkout any more, but companies
@@ -47,6 +55,10 @@ export const PRICE_ENV: Record<PlanTier, Record<BillingInterval, string>> = {
     monthly: "STRIPE_PRICE_EGENKONTROLL_MONTHLY",
     yearly: "STRIPE_PRICE_EGENKONTROLL_YEARLY",
   },
+  dagbok: {
+    monthly: "STRIPE_PRICE_DAGBOK_MONTHLY",
+    yearly: "STRIPE_PRICE_DAGBOK_YEARLY",
+  },
 };
 
 export const PLAN_TIERS: PlanTier[] = [
@@ -54,6 +66,7 @@ export const PLAN_TIERS: PlanTier[] = [
   "projekt",
   "komplett",
   "egenkontroll",
+  "dagbok",
 ];
 
 // Users included in the base fee of a per-seat tier.
@@ -80,7 +93,7 @@ export const addonPriceIdFor = (
 ): string | null => process.env[ADDON_PRICE_ENV[addon][interval]] || null;
 
 // Tiers billed per active user (subscription quantity = seat count).
-export const PER_SEAT_TIERS: PlanTier[] = ["projekt", "komplett"];
+export const PER_SEAT_TIERS: PlanTier[] = ["projekt", "komplett", "dagbok"];
 
 export const isPlanTier = (value: unknown): value is PlanTier =>
   PLAN_TIERS.includes(value as PlanTier);
@@ -122,6 +135,7 @@ export const PLAN_MAX_USERS: Record<PlanTier | LegacyPlanTier, number | null> =
   {
     faktura: 2,
     egenkontroll: 1,
+    dagbok: null,
     projekt: null,
     komplett: null,
     start: 10,

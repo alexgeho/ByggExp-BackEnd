@@ -37,6 +37,10 @@ export class PaymentPlanRowDto {
   @IsOptional()
   @IsString()
   note?: string;
+
+  @IsOptional()
+  @IsString()
+  subProjectId?: string | null;
 }
 
 export class CreatePaymentPlanDto {

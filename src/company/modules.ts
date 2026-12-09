@@ -86,6 +86,10 @@ const PROJEKT = [
 // "Egenkontroll": solo tier — projects + AI egenkontroll only.
 const EGENKONTROLL = ["projects", "kma"];
 
+// "Dagbok": only the site diary (+ projects it hangs on). The app opens
+// straight on the diary (owner 08.12).
+const DAGBOK = ["projects", "dagbok"];
+
 // "Komplett": everything, incl. offers, invoices, expenses, payroll, profitability.
 const KOMPLETT = [...TOGGLEABLE_MODULES];
 
@@ -123,6 +127,7 @@ export const PLAN_MODULES: Record<string, string[]> = {
   projekt: PROJEKT,
   komplett: KOMPLETT,
   egenkontroll: EGENKONTROLL,
+  dagbok: DAGBOK,
   start: START,
   tillvaxt: TILLVAXT,
   professionell: PROFESSIONELL,

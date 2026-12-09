@@ -14,6 +14,14 @@ import { Model } from "mongoose";
 import { NotificationsService } from "../notifications/notifications.service";
 import { Project, ProjectDocument } from "../projects/schemas/project.schema";
 import { Ata, AtaDocument } from "../ata/schemas/ata.schema";
+
+type AtaPhoto = {
+  url: string;
+  comment: string;
+  authorId?: string | null;
+  authorName?: string;
+  createdAt?: Date;
+};
 import { Company, CompanyDocument } from "../company/schemas/company.schema";
 import { launchForInvoicePdf } from "../invoices/puppeteer-launch";
 import {
@@ -874,7 +882,96 @@ export class ShiftsService {
       id: String(row._id),
       number: row.number,
       title: row.title,
+      photos: ((row as { photos?: AtaPhoto[] }).photos || []).map((p) => ({
+        url: p.url,
+        comment: p.comment || "",
+        authorName: p.authorName || "",
+        createdAt: p.createdAt || null,
+      })),
     }));
+  }
+
+  // Photo + comment from the site onto an ÄTA of the worker's own shift. No
+  // ÄTA chosen → a new one is registered (number in order, title from the
+  // comment) for the office to price; the day gets tagged with it.
+  async addAtaPhoto(
+    user: AuthenticatedUser,
+    shiftId: string,
+    urls: string[],
+    comment: string,
+    ataId: string | null,
+  ) {
+    if (!urls.length && !comment) {
+      throw new BadRequestException("Add a photo or a comment");
+    }
+    const shift = await this.findOwnedShift(user.userId, shiftId);
+    const author = await this.userModel
+      .findById(user.userId)
+      .select("name companyId")
+      .lean()
+      .exec();
+    const authorName = author?.name || "";
+    const entries: AtaPhoto[] = (urls.length ? urls : [""]).map((url) => ({
+      url,
+      comment,
+      authorId: user.userId,
+      authorName,
+      createdAt: new Date(),
+    }));
+    const photos = entries.filter((p) => p.url || p.comment);
+
+    let ata: AtaDocument | null = null;
+    if (ataId) {
+      ata = await this.ataModel
+        .findOne({ _id: ataId, projectId: shift.projectId })
+        .exec();
+      if (!ata) throw new NotFoundException("ÄTA not found on this order");
+      ata.photos = [...(ata.photos || []), ...photos];
+      await ata.save();
+    } else {
+      const latest = await this.ataModel
+        .findOne({ projectId: shift.projectId })
+        .sort({ number: -1 })
+        .select("number")
+        .lean()
+        .exec();
+      const project = await this.projectModel
+        .findById(shift.projectId)
+        .select("companyId")
+        .lean()
+        .exec();
+      const companyId = String(
+        (project as { companyId?: unknown } | null)?.companyId ||
+          author?.companyId ||
+          "",
+      );
+      const title = (comment.split("\n")[0] || "").slice(0, 60) || "Foto från bygget";
+      ata = await new this.ataModel({
+        companyId,
+        projectId: shift.projectId,
+        number: (latest?.number || 0) + 1,
+        title,
+        description: comment,
+        date: shift.shiftDate || "",
+        photos,
+        createdByUserId: user.userId,
+      }).save();
+    }
+    if (String(shift.ataId || "") !== String(ata._id)) {
+      shift.ataId = String(ata._id);
+      await shift.save();
+    }
+    return {
+      id: String(ata._id),
+      number: ata.number,
+      title: ata.title,
+      photos: (ata.photos || []).map((p) => ({
+        url: p.url,
+        comment: p.comment || "",
+        authorName: p.authorName || "",
+        createdAt: p.createdAt || null,
+      })),
+    };
   }
 
   // The worker's most recently reported day. Feeds "copy yesterday" in the app:

@@ -135,11 +135,21 @@ export class Project {
   @Prop({ type: String, default: "", trim: true })
   workType?: string;
 
+  // Sub-project (delprojekt) of a bigger order: concrete, frame, carpentry,
+  // electrics… each its own order with dates, staff and economy (owner 09.12).
+  @Prop({ type: String, ref: "Project", default: null, index: true })
+  parentProjectId?: string | null;
+
   @Prop({ type: Date })
   beginningDate: Date;
 
   @Prop({ type: Date })
   endDate: Date;
+
+  // A stage's first planned end — the baseline its delay is measured from
+  // (owner 09.12: a late stage shows its cost in Economy).
+  @Prop({ type: Date, default: null })
+  plannedEndDate?: Date | null;
 
   @Prop({ type: Number })
   budget?: number;
