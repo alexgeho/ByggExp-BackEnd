@@ -49,12 +49,16 @@ const cleanStrokes = (raw: unknown): ShareStroke[] => {
             y >= 0 &&
             y < 20000,
         )
-        .map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 10) / 10]);
+        .map(([x, y]): [number, number] => [
+          Math.round(x * 100) / 100,
+          Math.round(y * 10) / 10,
+        ]);
       const color =
         typeof s?.color === "string" && COLOR.test(s.color)
           ? s.color
           : "#e5484d";
-      return { color, points, at: new Date() };
+      const stroke: ShareStroke = { color, points, at: new Date() };
+      return stroke;
     })
     .filter((s) => s.points.length > 1);
 };
