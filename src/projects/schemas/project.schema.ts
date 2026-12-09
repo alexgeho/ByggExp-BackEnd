@@ -146,6 +146,11 @@ export class Project {
   @Prop({ type: Date })
   endDate: Date;
 
+  // A stage's first planned end — the baseline its delay is measured from
+  // (owner 09.12: a late stage shows its cost in Economy).
+  @Prop({ type: Date, default: null })
+  plannedEndDate?: Date | null;
+
   @Prop({ type: Number })
   budget?: number;
 

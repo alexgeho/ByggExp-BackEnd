@@ -212,6 +212,10 @@ export class CreateProjectDto {
   @IsOptional()
   endDate?: Date;
 
+  @IsDateString()
+  @IsOptional()
+  plannedEndDate?: Date;
+
   @Transform(({ value }) => parseOptionalNumberField(value))
   @IsNumber()
   @IsOptional()

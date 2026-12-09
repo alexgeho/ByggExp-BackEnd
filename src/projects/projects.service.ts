@@ -385,6 +385,10 @@ export class ProjectsService {
     const createdProject = new this.projectModel({
       ...this.withoutTripFields(resolvedProjectDto),
       ...(tripRoute ? { tripRoute } : {}),
+      // A stage remembers its first planned end (baseline for delays).
+      ...(resolvedProjectDto.parentProjectId && resolvedProjectDto.endDate
+        ? { plannedEndDate: resolvedProjectDto.endDate }
+        : {}),
     });
     const project = await createdProject.save();
 
