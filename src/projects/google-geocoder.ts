@@ -89,6 +89,83 @@ export async function searchAddressesWithGoogle(
   );
 }
 
+// Places Autocomplete (New): a bare street name ("Hamngatan") gives that street
+// in several towns, where Text Search returns one guess (owner 09.12: Stockholm's
+// Hamngatan was not offered). Coordinates come from Place Details per pick.
+export async function autocompleteAddressesWithGoogle(
+  query: string,
+  limit: number,
+  apiKey: string,
+): Promise<AddressSuggestion[]> {
+  const response = await fetch(
+    "https://places.googleapis.com/v1/places:autocomplete",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey },
+      body: JSON.stringify({
+        input: query,
+        languageCode: LANGUAGE,
+        regionCode: REGION,
+      }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Google Places autocomplete failed with status ${response.status}`,
+    );
+  }
+  const data = (await response.json()) as {
+    suggestions?: Array<{ placePrediction?: { placeId?: string } }>;
+  };
+  const ids = (data.suggestions || [])
+    .map((s) => s.placePrediction?.placeId)
+    .filter((id): id is string => Boolean(id))
+    .slice(0, limit);
+
+  const details = await Promise.all(
+    ids.map(async (id) => {
+      const res = await fetch(
+        `https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=${LANGUAGE}&regionCode=${REGION}`,
+        {
+          headers: {
+            "X-Goog-Api-Key": apiKey,
+            "X-Goog-FieldMask": "id,formattedAddress,location",
+          },
+        },
+      );
+      if (!res.ok) return null;
+      return (await res.json()) as {
+        id?: string;
+        formattedAddress?: string;
+        location?: { latitude?: number; longitude?: number };
+      };
+    }),
+  );
+
+  const seen = new Set<string>();
+  const out: AddressSuggestion[] = [];
+  details.forEach((place, index) => {
+    const label = place?.formattedAddress?.trim();
+    const latitude = Number(place?.location?.latitude);
+    const longitude = Number(place?.location?.longitude);
+    if (
+      !label ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      seen.has(label)
+    )
+      return;
+    seen.add(label);
+    out.push({
+      id: place?.id || `${label}-${index}`,
+      label,
+      latitude,
+      longitude,
+    });
+  });
+  return out;
+}
+
 // Geocoding API reverse lookup: the most precise address for a map tap / pin
 // drag / GPS fix. Returns "" when Google knows no address there.
 export async function reverseGeocodeWithGoogle(

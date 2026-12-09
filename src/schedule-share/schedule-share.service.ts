@@ -23,7 +23,45 @@ import {
   ScheduleShareDocument,
   ShareAudience,
   ShareShow,
+  ShareStroke,
 } from "./schedule-share.schema";
+
+const MAX_STROKES = 2000;
+const MAX_POINTS = 1500;
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+
+// Only well-formed, bounded strokes from a public request are kept.
+const cleanStrokes = (raw: unknown): ShareStroke[] => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 200)
+    .map((s: { color?: unknown; points?: unknown }) => {
+      const points = (Array.isArray(s?.points) ? s.points : [])
+        .slice(0, MAX_POINTS)
+        .map((p: unknown) =>
+          Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [NaN, NaN],
+        )
+        .filter(
+          ([x, y]) =>
+            Number.isFinite(x) &&
+            Number.isFinite(y) &&
+            Math.abs(x) < 5000 &&
+            y >= 0 &&
+            y < 20000,
+        )
+        .map(([x, y]): [number, number] => [
+          Math.round(x * 100) / 100,
+          Math.round(y * 10) / 10,
+        ]);
+      const color =
+        typeof s?.color === "string" && COLOR.test(s.color)
+          ? s.color
+          : "#e5484d";
+      const stroke: ShareStroke = { color, points, at: new Date() };
+      return stroke;
+    })
+    .filter((s) => s.points.length > 1);
+};
 
 type AuthUser = {
   role: UserRole;
@@ -103,6 +141,7 @@ export class ScheduleShareService {
       url: this.url(share.token),
       active: share.active !== false,
       show: { ...DEFAULT_SHOW[share.audience], ...(share.show || {}) },
+      strokesCount: (share.strokes || []).length,
     };
   }
 
@@ -135,7 +174,11 @@ export class ScheduleShareService {
     user: AuthUser,
     projectId: string,
     audience: string,
-    body: { active?: boolean; show?: Partial<ShareShow> },
+    body: {
+      active?: boolean;
+      show?: Partial<ShareShow>;
+      clearStrokes?: boolean;
+    },
   ) {
     if (!SHARE_AUDIENCES.includes(audience as ShareAudience)) {
       throw new BadRequestException("Unknown audience");
@@ -144,6 +187,10 @@ export class ScheduleShareService {
     const share = await this.shareModel.findOne({ projectId, audience });
     if (!share) throw new NotFoundException("Link not found");
     if (typeof body?.active === "boolean") share.active = body.active;
+    if (body?.clearStrokes) {
+      share.strokes = [];
+      share.markModified("strokes");
+    }
     if (body?.show) {
       const next = { ...DEFAULT_SHOW[share.audience], ...(share.show || {}) };
       for (const key of Object.keys(next) as (keyof ShareShow)[]) {
@@ -230,6 +277,10 @@ export class ScheduleShareService {
       beginningDate: day(order.beginningDate),
       endDate: day(order.endDate),
       show,
+      strokes: (share.strokes || []).map((st) => ({
+        color: st.color,
+        points: st.points,
+      })),
       stages: subs.map((s) => {
         const ids = peopleOf(s as Lean);
         return {
@@ -248,5 +299,20 @@ export class ScheduleShareService {
         };
       }),
     };
+  }
+
+  async addStrokes(token: string, raw: unknown) {
+    const share = token ? await this.shareModel.findOne({ token }) : null;
+    if (!share || share.active === false) {
+      throw new NotFoundException("Link not found");
+    }
+    const strokes = cleanStrokes(raw);
+    if (!strokes.length) throw new BadRequestException("Nothing to save");
+    const room = MAX_STROKES - (share.strokes || []).length;
+    if (room <= 0) throw new BadRequestException("The drawing is full");
+    share.strokes = [...(share.strokes || []), ...strokes.slice(0, room)];
+    share.markModified("strokes");
+    await share.save();
+    return { saved: Math.min(strokes.length, room) };
   }
 }
