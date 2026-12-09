@@ -57,7 +57,12 @@ const cleanStrokes = (raw: unknown): ShareStroke[] => {
         typeof s?.color === "string" && COLOR.test(s.color)
           ? s.color
           : "#e5484d";
-      const stroke: ShareStroke = { color, points, at: new Date() };
+      const stroke: ShareStroke = {
+        id: randomBytes(6).toString("base64url"),
+        color,
+        points,
+        at: new Date(),
+      };
       return stroke;
     })
     .filter((s) => s.points.length > 1);
@@ -213,6 +218,16 @@ export class ScheduleShareService {
       throw new NotFoundException("Link not found");
     }
     const show = { ...DEFAULT_SHOW[share.audience], ...(share.show || {}) };
+    // Marks saved before they had ids get one, so a guest can rub them out.
+    if ((share.strokes || []).some((st) => !st.id)) {
+      share.strokes = (share.strokes || []).map((st) =>
+        st.id ? st : { ...st, id: randomBytes(6).toString("base64url") },
+      );
+      await this.shareModel.updateOne(
+        { _id: share._id },
+        { $set: { strokes: share.strokes } },
+      );
+    }
     const [order, subs, company] = await Promise.all([
       this.projectModel.findById(share.projectId).lean(),
       this.projectModel
@@ -278,6 +293,7 @@ export class ScheduleShareService {
       endDate: day(order.endDate),
       show,
       strokes: (share.strokes || []).map((st) => ({
+        id: st.id,
         color: st.color,
         points: st.points,
       })),
@@ -313,6 +329,23 @@ export class ScheduleShareService {
     share.strokes = [...(share.strokes || []), ...strokes.slice(0, room)];
     share.markModified("strokes");
     await share.save();
-    return { saved: Math.min(strokes.length, room) };
+    return {
+      strokes: strokes.slice(0, room).map((st) => ({
+        id: st.id,
+        color: st.color,
+        points: st.points,
+      })),
+    };
+  }
+
+  async removeStroke(token: string, id: string) {
+    const share = token ? await this.shareModel.findOne({ token }) : null;
+    if (!share || share.active === false) {
+      throw new NotFoundException("Link not found");
+    }
+    share.strokes = (share.strokes || []).filter((st) => st.id !== id);
+    share.markModified("strokes");
+    await share.save();
+    return { ok: true };
   }
 }

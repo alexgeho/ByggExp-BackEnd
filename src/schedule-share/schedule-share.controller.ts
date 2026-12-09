@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -61,5 +62,11 @@ export class ScheduleSharePublicController {
     @Body() body: { strokes?: unknown },
   ) {
     return this.service.addStrokes(token, body?.strokes);
+  }
+
+  // A guest rubs one mark out (owner 09.12: «и стереть можно было»).
+  @Delete(":token/strokes/:id")
+  removeStroke(@Param("token") token: string, @Param("id") id: string) {
+    return this.service.removeStroke(token, id);
   }
 }
