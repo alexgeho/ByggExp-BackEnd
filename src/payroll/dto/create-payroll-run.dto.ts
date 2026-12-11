@@ -75,8 +75,33 @@ export class CreatePayrollRunDto {
 // ---- Manual run (no shifts module) ----------------------------------------
 
 export class ManualPayrollItemDto {
+  // Old row type (normal/overtime/ob/monthly/other) — or `code` below.
   @IsIn(MANUAL_ITEM_TYPES)
-  type: string;
+  @IsOptional()
+  type?: string;
+
+  // Löneart number (Lön block 1); wins over `type`.
+  @IsString()
+  @MaxLength(10)
+  @IsOptional()
+  code?: string;
+
+  @IsNumber()
+  @Min(-100000)
+  @Max(100000)
+  @IsOptional()
+  quantity?: number;
+
+  @IsNumber()
+  @Min(-1000000)
+  @Max(1000000)
+  @IsOptional()
+  price?: number;
+
+  @IsString()
+  @MaxLength(120)
+  @IsOptional()
+  note?: string;
 
   @IsString()
   @MaxLength(80)
@@ -137,4 +162,22 @@ export class ManualPayrollRunDto {
   @ValidateNested({ each: true })
   @Type(() => ManualPayrollEmployeeDto)
   employees: ManualPayrollEmployeeDto[];
+}
+
+// ---- Lönebesked (one worker's rows in a run) -------------------------------
+
+export class LonebeskedDto {
+  @IsArray()
+  @ArrayMaxSize(80)
+  @ValidateNested({ each: true })
+  @Type(() => ManualPayrollItemDto)
+  items: ManualPayrollItemDto[];
+}
+
+export class LonebeskedPreviewDto extends LonebeskedDto {
+  @IsMongoId()
+  userId: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  periodTo: string;
 }
