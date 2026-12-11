@@ -11,6 +11,11 @@ export type AgiEmployee = {
   name: string;
   gross: number; // KontantErsattningUlagAG (011)
   tax: number; // AvdrPrelSkatt (001)
+  benefitsOther?: number; // SkatteplOvrigaFormanerUlagAG (012)
+  benefitsCar?: number; // SkatteplBilformanUlagAG (013)
+  feeBasis?: number; // what avgift is counted on (011 + 012 + 013)
+  carAllowance?: boolean; // Bilersattning (050): skattefri milersättning paid
+  travelAllowance?: boolean; // Traktamente (051): skattefritt traktamente paid
   workplaceStreet?: string; // 245, only when one tjänsteställe in the period
   workplaceCity?: string; // 246
 };
@@ -122,7 +127,7 @@ export function buildAgiXml(input: AgiInput): string {
     xml += blankett(
       orgId,
       p,
-      `<agd:IU><agd:ArbetsgivareIUGROUP><agd:AgRegistreradId faltkod="201">${orgId}</agd:AgRegistreradId></agd:ArbetsgivareIUGROUP><agd:BetalningsmottagareIUGROUP><agd:BetalningsmottagareIDChoice><agd:BetalningsmottagarId faltkod="215">${pid}</agd:BetalningsmottagarId></agd:BetalningsmottagareIDChoice></agd:BetalningsmottagareIUGROUP><agd:RedovisningsPeriod faltkod="006">${p}</agd:RedovisningsPeriod><agd:Specifikationsnummer faltkod="570">1</agd:Specifikationsnummer>${place}<agd:KontantErsattningUlagAG faltkod="011">${whole(e.gross)}</agd:KontantErsattningUlagAG><agd:AvdrPrelSkatt faltkod="001">${whole(e.tax)}</agd:AvdrPrelSkatt></agd:IU>`,
+      `<agd:IU><agd:ArbetsgivareIUGROUP><agd:AgRegistreradId faltkod="201">${orgId}</agd:AgRegistreradId></agd:ArbetsgivareIUGROUP><agd:BetalningsmottagareIUGROUP><agd:BetalningsmottagareIDChoice><agd:BetalningsmottagarId faltkod="215">${pid}</agd:BetalningsmottagarId></agd:BetalningsmottagareIDChoice></agd:BetalningsmottagareIUGROUP><agd:RedovisningsPeriod faltkod="006">${p}</agd:RedovisningsPeriod><agd:Specifikationsnummer faltkod="570">1</agd:Specifikationsnummer>${place}<agd:KontantErsattningUlagAG faltkod="011">${whole(e.gross)}</agd:KontantErsattningUlagAG>${whole(e.benefitsOther ?? 0) ? `<agd:SkatteplOvrigaFormanerUlagAG faltkod="012">${whole(e.benefitsOther ?? 0)}</agd:SkatteplOvrigaFormanerUlagAG>` : ""}${whole(e.benefitsCar ?? 0) ? `<agd:SkatteplBilformanUlagAG faltkod="013">${whole(e.benefitsCar ?? 0)}</agd:SkatteplBilformanUlagAG>` : ""}<agd:AvdrPrelSkatt faltkod="001">${whole(e.tax)}</agd:AvdrPrelSkatt>${e.carAllowance ? `<agd:Bilersattning faltkod="050">1</agd:Bilersattning>` : ""}${e.travelAllowance ? `<agd:Traktamente faltkod="051">1</agd:Traktamente>` : ""}</agd:IU>`,
     );
   }
   return `${xml}</Skatteverket>\n`;
@@ -140,6 +145,19 @@ export function mergeEmployees(rows: AgiEmployee[]): AgiEmployee[] {
     }
     cur.gross += r.gross;
     cur.tax += r.tax;
+    // Lönebesked fields only when a row has them (older rows: gross/tax).
+    if (r.benefitsOther != null || cur.benefitsOther != null) {
+      cur.benefitsOther = (cur.benefitsOther ?? 0) + (r.benefitsOther ?? 0);
+    }
+    if (r.benefitsCar != null || cur.benefitsCar != null) {
+      cur.benefitsCar = (cur.benefitsCar ?? 0) + (r.benefitsCar ?? 0);
+    }
+    if (r.feeBasis != null || cur.feeBasis != null) {
+      cur.feeBasis =
+        (cur.feeBasis ?? cur.gross - r.gross) + (r.feeBasis ?? r.gross);
+    }
+    if (r.carAllowance) cur.carAllowance = true;
+    if (r.travelAllowance) cur.travelAllowance = true;
     const samePlace =
       cur.workplaceStreet === r.workplaceStreet &&
       cur.workplaceCity === r.workplaceCity;

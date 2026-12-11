@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- in-memory model doubles */
+import { mergeLonearter } from "./lonearter";
 import {
   BadRequestException,
   ConflictException,
@@ -192,6 +193,12 @@ function setup(company: Record<string, unknown> = { plan: "faktura" }) {
     companyModel as any,
     projectModel as any,
     taxTableService as any,
+    // Semesterersättning off: these tests are about the run itself; the
+    // lönebesked rules have their own spec (lonebesked.spec.ts).
+    {
+      list: () =>
+        Promise.resolve(mergeLonearter([{ code: "224", active: false }])),
+    } as any,
   );
   return { service, saved };
 }
@@ -411,8 +418,9 @@ describe("PayrollService manual runs", () => {
     const { service } = setup();
     const run: any = await service.createManual(dto, admin);
     const html = buildPayslipHtml({ line: run.lines[0], taxRate: 30 });
-    expect(html).toContain("Arbetad tid");
-    expect(html).toContain("Övertid");
+    // Rows are lönearter now: number + name.
+    expect(html).toContain("11 Timlön");
+    expect(html).toContain("1431 Övertid");
     expect(html).toContain("35");
     const monthly = buildPayslipHtml({ line: run.lines[1] });
     expect(monthly).toContain("Månadslön");

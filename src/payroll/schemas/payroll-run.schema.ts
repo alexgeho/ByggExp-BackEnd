@@ -33,6 +33,48 @@ export class PayrollItem {
 
   @Prop({ type: Number, default: 0 })
   amount: number;
+
+  // Lön block 1: the löneart behind the row and what it did (snapshot, so a
+  // later change to the löneart never rewrites an old lönebesked). Rows of
+  // older runs have only type/label/hours/rate/amount.
+  @Prop({ type: String, default: null })
+  code?: string | null;
+
+  @Prop({ type: String, default: null })
+  name?: string | null;
+
+  @Prop({ type: String, default: "" })
+  note?: string;
+
+  @Prop({ type: String, default: null })
+  kind?: string | null;
+
+  @Prop({ type: String, default: null })
+  unit?: string | null;
+
+  @Prop({ type: Number, default: 0 })
+  quantity?: number;
+
+  @Prop({ type: Number, default: 0 })
+  price?: number;
+
+  @Prop({ type: String, default: null })
+  account?: string | null;
+
+  @Prop({ type: String, default: null })
+  agi?: string | null;
+
+  @Prop({ type: String, default: null })
+  tax?: string | null;
+
+  @Prop({ type: Boolean, default: null })
+  employerFee?: boolean | null;
+
+  @Prop({ type: Boolean, default: null })
+  vacationBasis?: boolean | null;
+
+  @Prop({ type: Boolean, default: false })
+  auto?: boolean;
 }
 
 export const PayrollItemSchema = SchemaFactory.createForClass(PayrollItem);
@@ -95,6 +137,53 @@ export class PayrollLine {
   // payslip and exports read the same fields.
   @Prop({ type: [PayrollItemSchema], default: [] })
   items: PayrollItem[];
+
+  // ---- Lön block 1 (lönebesked with lönearter). Null/absent on older lines:
+  // there amount = gross = everything, net = amount − tax.
+  // Förmåner (taxed, not paid): 012 other, 013 bil.
+  @Prop({ type: Number, default: 0 })
+  benefits?: number;
+
+  @Prop({ type: Number, default: 0 })
+  benefitsCar?: number;
+
+  @Prop({ type: Number, default: 0 })
+  taxFree?: number;
+
+  // Negative: avdrag efter skatt.
+  @Prop({ type: Number, default: 0 })
+  netDeductions?: number;
+
+  // Part of `tax`: engångsskatt and frivillig skatt (the rest is tabellskatt).
+  @Prop({ type: Number, default: 0 })
+  oneTimeTax?: number;
+
+  @Prop({ type: Number, default: 0 })
+  extraTax?: number;
+
+  @Prop({ type: Number, default: 0 })
+  rounding?: number;
+
+  // What arbetsgivaravgift is counted on (cash + förmåner with avgift).
+  @Prop({ type: Number, default: null })
+  feeBasis?: number | null;
+
+  @Prop({ type: Number, default: 0 })
+  vacationBasis?: number;
+
+  @Prop({ type: Boolean, default: false })
+  agi050?: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  agi051?: boolean;
+
+  // Engångsskatt % used for this line.
+  @Prop({ type: Number, default: null })
+  oneTimeTaxPercent?: number | null;
+
+  // Lönebesked status within a draft run: draft → ready («Markera klar»).
+  @Prop({ type: String, enum: ["draft", "ready"], default: "draft" })
+  status?: "draft" | "ready";
 }
 
 export const PayrollLineSchema = SchemaFactory.createForClass(PayrollLine);

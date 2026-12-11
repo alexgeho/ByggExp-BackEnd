@@ -31,6 +31,11 @@ import {
   TaxTableYear,
   TaxTableYearSchema,
 } from "./schemas/tax-table-year.schema";
+import {
+  PayrollLoneart,
+  PayrollLoneartSchema,
+} from "./schemas/payroll-loneart.schema";
+import { LoneartService } from "./loneart.service";
 import { WageBasisController } from "./wage-basis.controller";
 import { WageBasisService } from "./wage-basis.service";
 import { WageRatesService } from "./wage-rates.service";
@@ -53,11 +58,13 @@ import { AgreementDraftService } from "./agreement-draft.service";
       { name: RuleSource.name, schema: RuleSourceSchema },
       { name: TaxTableYear.name, schema: TaxTableYearSchema },
       { name: Project.name, schema: ProjectSchema },
+      { name: PayrollLoneart.name, schema: PayrollLoneartSchema },
     ]),
   ],
   controllers: [PayrollController, WageBasisController],
   providers: [
     PayrollService,
+    LoneartService,
     TaxTableService,
     WageBasisService,
     WageRatesService,

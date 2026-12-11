@@ -210,6 +210,11 @@ export class User {
   @Prop({ type: Number, default: null })
   taxColumn?: number | null;
 
+  // Engångsskatt % for bonus / semesterersättning vid slutlön (Lön block 1).
+  // Null → 30 %, Skatteverket's rate when the årsinkomst is unknown.
+  @Prop({ type: Number, default: null })
+  oneTimeTaxPercent?: number | null;
+
   // Byggavtalet wage category (yrkesarbetare | ny_i_branschen | larling |
   // other) — decides which minimum wage the lönerunderlag checks against.
   @Prop({ type: String, default: null })

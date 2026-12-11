@@ -11,12 +11,15 @@ import { User, UserDocument, UserRole } from "../users/schemas/user.schema";
 import { Company, CompanyDocument } from "../company/schemas/company.schema";
 import { launchForInvoicePdf } from "../invoices/puppeteer-launch";
 import { buildPayslipHtml } from "./templates/payslip-pdf.template";
+import { computeLineAmounts, computeRunTotals } from "./payroll-math";
 import {
-  computeLineAmounts,
-  computeManualItems,
-  computeRunTotals,
-  isHourItem,
-} from "./payroll-math";
+  LonebeskedError,
+  LonebeskedRowInput,
+  computeLonebesked,
+  payOut,
+} from "./lonebesked";
+import { LEGACY_TYPE_CODES, Loneart } from "./lonearter";
+import { LoneartService } from "./loneart.service";
 import { resolveModules } from "../company/modules";
 import { TaxTableService } from "./tax-table.service";
 import { Project, ProjectDocument } from "../projects/schemas/project.schema";
@@ -29,6 +32,8 @@ import {
 } from "./employer-fee";
 import {
   CreatePayrollRunDto,
+  LonebeskedPreviewDto,
+  ManualPayrollItemDto,
   ManualPayrollRunDto,
 } from "./dto/create-payroll-run.dto";
 import {
@@ -56,6 +61,7 @@ export class PayrollService {
     @InjectModel(Company.name) private companyModel: Model<CompanyDocument>,
     @InjectModel(Project.name) private projectModel: Model<ProjectDocument>,
     private readonly taxTableService: TaxTableService,
+    private readonly loneartService: LoneartService,
   ) {}
 
   // A per-worker lönespecifikation PDF for one line of a run.
@@ -295,53 +301,238 @@ export class PayrollService {
         companyId,
         $or: [{ erasedAt: null }, { _id: { $in: keepUserIds } }],
       })
-      .select("name hourlyRate taxTable taxColumn")
+      .select("name hourlyRate taxTable taxColumn oneTimeTaxPercent")
       .exec();
     const byId = new Map(users.map((u) => [String(u._id), u]));
     const unknown = ids.filter((uid) => !byId.has(uid));
     if (unknown.length) {
       throw new BadRequestException("Unknown worker in the payroll run");
     }
+    const lonearter = await this.loneartService.list(companyId);
 
     const lines: PayrollLine[] = [];
     for (const e of dto.employees) {
       const u = byId.get(String(e.userId))!;
-      const m = computeManualItems(e.items, Number(u.hourlyRate) || 0);
-      if (!m.items.length) continue;
-      if (m.items.some((i) => isHourItem(i.type) && !i.rate)) {
-        throw new BadRequestException(`Hourly rate is missing (${u.name})`);
-      }
-      if (m.gross < 0) {
-        throw new BadRequestException(
-          `Gross salary cannot be negative (${u.name})`,
-        );
-      }
-      const { tax: pctTax } = computeLineAmounts(m.gross, 1, 1, taxRate);
-      const { tax, ...taxBasis } = await this.taxFor(
+      const line = await this.priceLine(
         u,
-        m.gross,
-        pctTax,
-        taxRate,
+        e.items,
         dto.periodTo,
+        taxRate,
+        lonearter,
       );
-      lines.push({
-        userId: String(u._id),
-        name: u.name || "",
-        hours: m.hours,
-        rate: m.rate,
-        multiplier: 1,
-        hourType: m.hourType,
-        amount: m.gross,
-        tax,
-        net: round2(m.gross - tax),
-        items: m.items,
-        ...taxBasis,
-      });
+      if (line) lines.push(line);
     }
     if (!lines.length) {
       throw new BadRequestException("Enter hours or an amount for a worker");
     }
     return lines;
+  }
+
+  // ---- Lönebesked (Lön block 1) ---------------------------------------------
+
+  // One worker's rows → a priced run line (tax, skattefritt, avdrag, net).
+  // Null when no row carries anything.
+  private async priceLine(
+    u: {
+      _id: unknown;
+      name?: string;
+      hourlyRate?: number | null;
+      taxTable?: number | null;
+      taxColumn?: number | null;
+      oneTimeTaxPercent?: number | null;
+    },
+    items: ManualPayrollItemDto[],
+    periodTo: string,
+    taxRate: number,
+    lonearter: Loneart[],
+  ): Promise<PayrollLine | null> {
+    const hourlyRate = Number(u.hourlyRate) || 0;
+    const oneTimeTaxPercent = u.oneTimeTaxPercent ?? 30;
+    let t: ReturnType<typeof computeLonebesked>;
+    try {
+      t = computeLonebesked(toRowInputs(items, hourlyRate), {
+        lonearter,
+        hourlyRate,
+        year: Number(String(periodTo).slice(0, 4)),
+        oneTimeTaxPercent,
+      });
+    } catch (err) {
+      if (!(err instanceof LonebeskedError)) throw err;
+      if (err.message.startsWith("price-missing")) {
+        throw new BadRequestException(`Hourly rate is missing (${u.name})`);
+      }
+      throw new BadRequestException(
+        `Unknown löneart ${err.message.split(":")[1]} (${u.name})`,
+      );
+    }
+    if (!t.rows.length) return null;
+    if (t.gross < 0) {
+      throw new BadRequestException(
+        `Gross salary cannot be negative (${u.name})`,
+      );
+    }
+    const { tax: pctTax } = computeLineAmounts(t.tableBase, 1, 1, taxRate);
+    const { tax: tableTax, ...taxBasis } = await this.taxFor(
+      u,
+      t.tableBase,
+      pctTax,
+      taxRate,
+      periodTo,
+    );
+    const { tax, net, rounding } = payOut(t, tableTax);
+    const hourRows = t.rows.filter(
+      (r) => r.unit === "tim" && r.kind === "gross",
+    );
+    const codes = [...new Set(t.rows.map((r) => r.code))];
+    const legacy = Object.entries(LEGACY_TYPE_CODES).find(
+      ([, c]) => c === codes[0],
+    )?.[0];
+    return {
+      userId: String(u._id),
+      name: u.name || "",
+      hours: t.hours,
+      rate: (hourRows.find((r) => r.code === "11") || hourRows[0])?.price ?? 0,
+      multiplier: 1,
+      hourType: codes.length === 1 ? legacy || codes[0] : "mixed",
+      amount: t.gross,
+      tax,
+      net,
+      items: t.rows,
+      benefits: t.benefits,
+      benefitsCar: t.benefitsCar,
+      taxFree: t.taxFree,
+      netDeductions: t.netDeductions,
+      oneTimeTax: t.oneTimeTax,
+      extraTax: t.extraTax,
+      rounding,
+      feeBasis: t.feeBasis,
+      vacationBasis: t.vacationBasis,
+      agi050: t.agi050,
+      agi051: t.agi051,
+      oneTimeTaxPercent,
+      status: "draft",
+      ...taxBasis,
+    } as PayrollLine;
+  }
+
+  // The lönebesked as it would be, without saving (live summary in the form).
+  async previewLonebesked(dto: LonebeskedPreviewDto, user: AuthUser) {
+    const companyId = this.resolveCompanyId(user);
+    const u = await this.userModel
+      .findOne({ _id: dto.userId, companyId })
+      .select("name hourlyRate taxTable taxColumn oneTimeTaxPercent")
+      .exec();
+    if (!u) throw new NotFoundException("Unknown worker");
+    const line = await this.priceLine(
+      u,
+      dto.items,
+      dto.periodTo,
+      30,
+      await this.loneartService.list(companyId),
+    );
+    if (!line) return null;
+    const [withFee] = await this.withEmployerFees(
+      [line],
+      companyId,
+      dto.periodTo,
+      null,
+    );
+    return withFee;
+  }
+
+  // Replace one worker's rows in a draft run (any basis) and recompute.
+  async updateLonebesked(
+    id: string,
+    userId: string,
+    items: ManualPayrollItemDto[],
+    user: AuthUser,
+  ): Promise<PayrollRunDocument> {
+    const run = await this.findOne(id, user);
+    if (run.status !== PayrollStatus.Draft) {
+      throw new BadRequestException("Only a draft payroll run can be edited");
+    }
+    const idx = (run.lines || []).findIndex(
+      (l) => String(l.userId) === String(userId),
+    );
+    if (idx < 0) throw new NotFoundException("No payslip for that worker");
+    const u = await this.userModel
+      .findOne({ _id: userId, companyId: run.companyId })
+      .select("name hourlyRate taxTable taxColumn oneTimeTaxPercent")
+      .exec();
+    if (!u) throw new NotFoundException("Unknown worker");
+    const line = await this.priceLine(
+      u,
+      items,
+      run.periodTo,
+      run.taxRate ?? 30,
+      await this.loneartService.list(run.companyId),
+    );
+    if (!line) {
+      throw new BadRequestException("Enter hours or an amount for a worker");
+    }
+    const plain = run.lines.map((l, i) =>
+      i === idx
+        ? line
+        : ((l as unknown as { toObject?: () => PayrollLine }).toObject?.() ??
+          l),
+    );
+    const lines = await this.withEmployerFees(
+      plain,
+      run.companyId,
+      runPayDate(run),
+      String(run._id),
+    );
+    const updated = await this.payrollModel
+      .findOneAndUpdate(
+        {
+          _id: run._id,
+          companyId: run.companyId,
+          status: PayrollStatus.Draft,
+          updatedAt: (run as unknown as { updatedAt: Date }).updatedAt,
+        },
+        {
+          $set: runFigures(
+            lines,
+            run.taxRate ?? 30,
+            run.employerRate ?? EMPLOYER_FEE_GENERAL,
+          ),
+        },
+        { new: true },
+      )
+      .exec();
+    if (!updated) {
+      throw new ConflictException(
+        "The payroll run changed meanwhile — reload and try again",
+      );
+    }
+    return updated;
+  }
+
+  // «Markera klar» / back to utkast for one lönebesked of a draft run.
+  async setLonebeskedStatus(
+    id: string,
+    userId: string,
+    status: "draft" | "ready",
+    user: AuthUser,
+  ): Promise<PayrollRunDocument> {
+    const run = await this.findOne(id, user);
+    if (run.status !== PayrollStatus.Draft) {
+      throw new BadRequestException("Only a draft payroll run can be edited");
+    }
+    const updated = await this.payrollModel
+      .findOneAndUpdate(
+        {
+          _id: run._id,
+          companyId: run.companyId,
+          status: PayrollStatus.Draft,
+          "lines.userId": String(userId),
+        },
+        { $set: { "lines.$.status": status } },
+        { new: true },
+      )
+      .exec();
+    if (!updated) throw new NotFoundException("No payslip for that worker");
+    return updated;
   }
 
   // Prefer the worker's Skatteverket tax table when set (and available);
@@ -387,7 +578,9 @@ export class PayrollService {
   // worker already has in earlier runs paid out the same month counts first.
   // runId = this run when it already exists (only runs created before it
   // count, so two runs never both claim the same reduced part).
-  private async withEmployerFees<T extends { userId: string; amount: number }>(
+  private async withEmployerFees<
+    T extends { userId: string; amount: number; feeBasis?: number | null },
+  >(
     lines: T[],
     companyId: string,
     payDate: string,
@@ -414,7 +607,7 @@ export class PayrollService {
             { paidAt: null, periodTo: { $gte: `${ym}-01`, $lte: `${ym}-31` } },
           ],
         })
-        .select("paidAt periodTo lines.userId lines.amount")
+        .select("paidAt periodTo lines.userId lines.amount lines.feeBasis")
         .lean()
         .exec(),
     ]);
@@ -426,20 +619,20 @@ export class PayrollService {
       if (runPayDate(r).slice(0, 7) !== ym) continue;
       for (const l of r.lines || []) {
         const key = String(l.userId);
-        prior.set(key, (prior.get(key) || 0) + (Number(l.amount) || 0));
+        prior.set(key, (prior.get(key) || 0) + feeBase(l));
       }
     }
     return lines.map((l) => {
       const key = String(l.userId);
       const birthYear = birthYearFromPersonalNumber(pn.get(key), payDate);
       const { rate, fee } = employerFeeFor(
-        l.amount,
+        feeBase(l),
         birthYear,
         payDate,
         prior.get(key) || 0,
       );
       // Two lines of one worker in the same run share the cap too.
-      prior.set(key, (prior.get(key) || 0) + (Number(l.amount) || 0));
+      prior.set(key, (prior.get(key) || 0) + feeBase(l));
       return { ...l, employerRate: rate, employerFee: fee };
     });
   }
@@ -510,6 +703,7 @@ export class PayrollService {
     const plain = (run.lines || []).map((l) => ({
       userId: String(l.userId),
       amount: Number(l.amount) || 0,
+      feeBasis: l.feeBasis ?? null,
     }));
     const fees = await this.withEmployerFees(
       plain,
@@ -619,6 +813,13 @@ export class PayrollService {
           name: l.name,
           gross: Number(l.amount) || 0,
           tax: Number(l.tax) || 0,
+          benefitsOther: round2(
+            (Number(l.benefits) || 0) - (Number(l.benefitsCar) || 0),
+          ),
+          benefitsCar: Number(l.benefitsCar) || 0,
+          feeBasis: feeBase(l),
+          carAllowance: !!l.agi050,
+          travelAllowance: !!l.agi051,
           workplaceStreet: at?.street,
           workplaceCity: at?.city,
         };
@@ -649,7 +850,7 @@ export class PayrollService {
         (a, e) =>
           a +
           employerFeeFor(
-            e.gross,
+            e.feeBasis ?? e.gross,
             birthYearFromPersonalNumber(e.personalNumber, `${ym}-01`),
             `${ym}-01`,
           ).fee,
@@ -710,4 +911,40 @@ function splitAddress(location?: string) {
   if (parts.length < 2) return undefined;
   const city = parts[parts.length - 1].replace(/^\d{3}\s?\d{2}\s*/, "").trim();
   return city ? { street: parts[0], city } : undefined;
+}
+
+// What arbetsgivaravgift is counted on: feeBasis on lönebesked lines, the
+// gross on older lines.
+function feeBase(l: { amount?: number; feeBasis?: number | null }): number {
+  return typeof l.feeBasis === "number" ? l.feeBasis : Number(l.amount) || 0;
+}
+
+// Run rows (new: code; old: type) → lönebesked row inputs. Old hour rows
+// without a rate keep using the worker's timlön, as they always did.
+function toRowInputs(
+  items: ManualPayrollItemDto[],
+  hourlyRate: number,
+): LonebeskedRowInput[] {
+  return (items || []).map((i) => {
+    if (i.code) {
+      return {
+        code: String(i.code),
+        quantity: i.quantity ?? null,
+        price: i.price ?? null,
+        amount: i.amount ?? null,
+        label: i.label,
+        note: i.note,
+      };
+    }
+    const code = LEGACY_TYPE_CODES[i.type || ""] || "135";
+    const hourRow = ["normal", "overtime", "ob"].includes(i.type || "");
+    return hourRow
+      ? {
+          code,
+          quantity: i.hours ?? 0,
+          price: i.rate ?? (hourlyRate || null),
+          label: i.label,
+        }
+      : { code, amount: i.amount ?? 0, label: i.label };
+  });
 }

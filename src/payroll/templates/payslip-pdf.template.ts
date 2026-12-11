@@ -1,5 +1,11 @@
 export type PayslipItem = {
   type?: string;
+  code?: string | null;
+  name?: string | null;
+  unit?: string | null;
+  quantity?: number;
+  price?: number;
+  showOnPayslip?: boolean;
   label?: string;
   hours?: number;
   rate?: number;
@@ -23,6 +29,14 @@ export type PayslipLine = {
   taxPercent?: number | null;
   employerRate?: number | null;
   employerFee?: number | null;
+  // Lönebesked lines (Lön block 1).
+  benefits?: number;
+  taxFree?: number;
+  netDeductions?: number;
+  oneTimeTax?: number;
+  extraTax?: number;
+  rounding?: number;
+  feeBasis?: number | null;
 };
 
 export type PayslipData = {
@@ -71,6 +85,23 @@ function payslipRows(l: PayslipLine): string {
   }
   return l.items
     .map((i) => {
+      if (i.code) {
+        // Löneart row: «11 Timlön», antal + enhet, à-pris, belopp.
+        const name = `${i.code} ${i.name || ""}${i.label ? ` – ${i.label}` : ""}`;
+        const qty =
+          i.unit === "%"
+            ? `${money(i.quantity)} %`
+            : i.quantity
+              ? `${money(i.quantity)} ${i.unit || ""}`
+              : "";
+        return `<tr>
+          <td>${esc(name)}</td>
+          <td class="r">${esc(qty)}</td>
+          <td class="r">${i.quantity ? money(i.price) : ""}</td>
+          <td class="r"></td>
+          <td class="r">${money(i.amount)}</td>
+        </tr>`;
+      }
       const perHour = ["normal", "overtime", "ob"].includes(String(i.type));
       const name = i.label || ITEM_LABELS[String(i.type)] || i.type;
       return `<tr>
@@ -110,7 +141,7 @@ export function payslipTaxLabel(l: PayslipLine, runTaxRate?: number): string {
 
 export function buildPayslipHtml(data: PayslipData): string {
   const l = data.line;
-  const gross = Number(l.amount) || 0;
+  const gross = isNum(l.feeBasis) ? l.feeBasis : Number(l.amount) || 0;
   const employerRate = isNum(l.employerRate)
     ? l.employerRate
     : Number(data.employerRate) || 0;
@@ -174,8 +205,28 @@ export function buildPayslipHtml(data: PayslipData): string {
     </table>
 
     <table class="totals">
-      <tr><td>Bruttolön</td><td class="r">${money(l.amount)} kr</td></tr>
-      <tr><td>${esc(payslipTaxLabel(l, data.taxRate))}</td><td class="r">-${money(l.tax)} kr</td></tr>
+      <tr><td>Bruttolön</td><td class="r">${money(l.amount)} kr</td></tr>${
+        l.benefits
+          ? `
+      <tr><td>Förmåner (ingen utbetalning)</td><td class="r">${money(l.benefits)} kr</td></tr>`
+          : ""
+      }
+      <tr><td>${esc(payslipTaxLabel(l, data.taxRate))}</td><td class="r">-${money(l.tax)} kr</td></tr>${
+        l.taxFree
+          ? `
+      <tr><td>Skattefria ersättningar</td><td class="r">${money(l.taxFree)} kr</td></tr>`
+          : ""
+      }${
+        l.netDeductions
+          ? `
+      <tr><td>Avdrag efter skatt</td><td class="r">${money(l.netDeductions)} kr</td></tr>`
+          : ""
+      }${
+        l.rounding
+          ? `
+      <tr><td>Öresavrundning</td><td class="r">${money(l.rounding)} kr</td></tr>`
+          : ""
+      }
       <tr class="grand"><td>Nettolön</td><td class="r">${money(l.net)} kr</td></tr>
     </table>
 
