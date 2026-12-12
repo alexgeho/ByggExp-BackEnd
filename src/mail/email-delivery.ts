@@ -1,7 +1,7 @@
 // Delivery of a document e-mail (offer, invoice, payment reminder) to the
 // customer (owner 12.12: «mail went, the customer got nothing — the sender must
 // find out»). We store the SMTP Message-ID on the document when it is sent;
-// Brevo then posts delivery events to /mail/brevo-events and the document is
+// Brevo then posts delivery events to its existing webhook (/m/brevo/:key) and the document is
 // marked «delivered» or «failed» (bounce, blocked, invalid address).
 
 export type EmailDeliveryStatus = "sent" | "delivered" | "failed";

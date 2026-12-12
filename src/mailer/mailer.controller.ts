@@ -22,6 +22,7 @@ import {
   MaxLength,
 } from "class-validator";
 import type { Response } from "express";
+import { EmailEventsService } from "../email-events/email-events.service";
 import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { RolesGuard } from "../common/guards/roles.guard";
@@ -349,6 +350,7 @@ export class MailerPublicController {
   constructor(
     private readonly campaigns: MailerCampaignsService,
     private readonly funnel: MailerFunnelService,
+    private readonly emailEvents: EmailEventsService,
   ) {}
 
   // Funnel for the share link (read-only: no e-mail addresses or mail texts).
@@ -392,6 +394,9 @@ export class MailerPublicController {
         await this.campaigns
           .handleBrevoEvent(ev as Record<string, unknown>)
           .catch(() => undefined);
+    // Same events also tell whether an offer / invoice mail reached the
+    // customer (owner 12.12) — this is the webhook already set up in Brevo.
+    await this.emailEvents.handle(events as any).catch(() => undefined);
     return { ok: true };
   }
 

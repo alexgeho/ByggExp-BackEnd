@@ -4,7 +4,6 @@ import { Offer, OfferSchema } from "../offers/schemas/offer.schema";
 import { Invoice, InvoiceSchema } from "../invoices/schemas/invoice.schema";
 import { Company, CompanySchema } from "../company/schemas/company.schema";
 import { MailModule } from "../mail/mail.module";
-import { EmailEventsController } from "./email-events.controller";
 import { EmailEventsService } from "./email-events.service";
 
 @Module({
@@ -16,7 +15,7 @@ import { EmailEventsService } from "./email-events.service";
     ]),
     MailModule,
   ],
-  controllers: [EmailEventsController],
   providers: [EmailEventsService],
+  exports: [EmailEventsService],
 })
 export class EmailEventsModule {}
