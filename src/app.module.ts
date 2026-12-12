@@ -38,6 +38,7 @@ import { BugReportsModule } from "./bug-reports/bug-reports.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 import { MaterialOrdersModule } from "./material-orders/material-orders.module";
 import { MailModule } from "./mail/mail.module";
+import { EmailEventsModule } from "./email-events/email-events.module";
 import { BlogPostsModule } from "./blog-posts/blog-posts.module";
 import { SiteSeoModule } from "./site-seo/site-seo.module";
 import { NewslettersModule } from "./newsletters/newsletters.module";
@@ -129,6 +130,7 @@ import { LeadsModule } from "./leads/leads.module";
     BugReportsModule,
     AnalyticsModule,
     MailModule,
+    EmailEventsModule,
     MaterialOrdersModule,
   ],
   controllers: [AppController],

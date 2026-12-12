@@ -769,7 +769,7 @@ export class MailService {
       // "nb" for Norwegian sellers; omitted = Swedish (unchanged).
       lang?: "nb";
     },
-  ): Promise<{ sent: boolean; to: string }> {
+  ): Promise<{ sent: boolean; to: string; messageId?: string }> {
     if (opts.lang === "nb")
       return this.sendNoDocumentEmail(to, "invoice", opts);
     const nr = String(opts.invoiceNumber);
@@ -801,7 +801,7 @@ export class MailService {
       return { sent: false, to };
     }
 
-    await this.transporter.sendMail({
+    const info = await this.transporter.sendMail({
       from: this.getFromAddress(),
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
       to,
@@ -816,7 +816,7 @@ export class MailService {
         },
       ],
     });
-    return { sent: true, to };
+    return { sent: true, to, messageId: info?.messageId };
   }
 
   // Betalningspåminnelse for an overdue invoice. Always Swedish (customer-facing
@@ -844,7 +844,7 @@ export class MailService {
       // Customer replies go to the sending company, not to our noreply.
       replyTo?: string;
     },
-  ): Promise<{ sent: boolean; to: string }> {
+  ): Promise<{ sent: boolean; to: string; messageId?: string }> {
     const nr = String(opts.invoiceNumber);
     const cur = opts.currency || "kr";
     const money = (v: number) =>
@@ -906,7 +906,7 @@ export class MailService {
       return { sent: false, to };
     }
 
-    await this.transporter.sendMail({
+    const info = await this.transporter.sendMail({
       from: this.getFromAddress(),
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
       to,
@@ -923,7 +923,7 @@ export class MailService {
           ]
         : [],
     });
-    return { sent: true, to };
+    return { sent: true, to, messageId: info?.messageId };
   }
 
   // Norwegian (bokmål) cover e-mail for an invoice (faktura) or quote (tilbud)
@@ -941,7 +941,7 @@ export class MailService {
       pdf: Buffer;
       replyTo?: string;
     },
-  ): Promise<{ sent: boolean; to: string }> {
+  ): Promise<{ sent: boolean; to: string; messageId?: string }> {
     const isInvoice = kind === "invoice";
     const nr = String(isInvoice ? opts.invoiceNumber : opts.offerNumber);
     const word = isInvoice ? "faktura" : "tilbud";
@@ -982,7 +982,7 @@ export class MailService {
       return { sent: false, to };
     }
 
-    await this.transporter.sendMail({
+    const info = await this.transporter.sendMail({
       from: this.getFromAddress(),
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
       to,
@@ -997,7 +997,52 @@ export class MailService {
         },
       ],
     });
-    return { sent: true, to };
+    return { sent: true, to, messageId: info?.messageId };
+  }
+
+  // Tells the sending company that its offer / invoice / reminder did not
+  // reach the customer (Brevo bounce, owner 12.12), so it can fix the address
+  // and send again. Swedish; one short mail with a link to the list.
+  async sendDeliveryFailedNotice(
+    to: string,
+    opts: {
+      documentLabel: string; // «Offert 13», «Faktura 1042», «Påminnelse för faktura 1042»
+      recipient: string;
+      reason: string;
+      path: string; // admin path of the list, e.g. /company/invoicing/offers
+    },
+  ): Promise<void> {
+    if (!this.transporter) {
+      this.logger.log(
+        `Delivery failed notice for ${to}: ${opts.documentLabel} → ${opts.recipient} (${opts.reason})`,
+      );
+      return;
+    }
+    const url = `${this.getWebAppUrl()}${opts.path}`;
+    const subject = `${opts.documentLabel} kom inte fram till ${opts.recipient}`;
+    const text = [
+      "Hej,",
+      "",
+      `${opts.documentLabel} som ni skickade till ${opts.recipient} kom inte fram.`,
+      `Orsak: ${opts.reason}.`,
+      "",
+      "Kontrollera adressen och skicka igen:",
+      url,
+    ].join("\n");
+    const html = this.brandedHtml(`
+      <p style="margin:0 0 12px;">Hej,</p>
+      <p style="margin:0 0 12px;"><strong>${this.escapeHtml(opts.documentLabel)}</strong> som ni skickade till <strong>${this.escapeHtml(opts.recipient)}</strong> kom inte fram.</p>
+      <p style="margin:0 0 20px;">Orsak: ${this.escapeHtml(opts.reason)}.</p>
+      <p style="margin:0 0 20px;"><a href="${url}" style="display:inline-block;text-align:center;background:#3183ff;color:#ffffff;text-decoration:none;padding:14px 22px;border-radius:24px;font-weight:600;">Kontrollera adressen och skicka igen</a></p>
+    `);
+    await this.transporter.sendMail({
+      from: this.getFromAddress(),
+      to,
+      subject,
+      text,
+      html,
+      attachments: this.brandedAttachments(),
+    });
   }
 
   async sendOfferEmail(
@@ -1013,7 +1058,7 @@ export class MailService {
       // "nb" for Norwegian sellers; omitted = Swedish (unchanged).
       lang?: "nb";
     },
-  ): Promise<{ sent: boolean; to: string }> {
+  ): Promise<{ sent: boolean; to: string; messageId?: string }> {
     if (opts.lang === "nb") return this.sendNoDocumentEmail(to, "offer", opts);
     const nr = String(opts.offerNumber);
     const subject = `Offert ${nr}${opts.senderName ? ` — ${opts.senderName}` : ""}`;
@@ -1044,7 +1089,7 @@ export class MailService {
       return { sent: false, to };
     }
 
-    await this.transporter.sendMail({
+    const info = await this.transporter.sendMail({
       from: this.getFromAddress(),
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
       to,
@@ -1059,7 +1104,7 @@ export class MailService {
         },
       ],
     });
-    return { sent: true, to };
+    return { sent: true, to, messageId: info?.messageId };
   }
 
   // Route control on a «Resa» order (owner 05.12): the driver left the planned

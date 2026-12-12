@@ -1,3 +1,4 @@
+import type { EmailDelivery } from "../../mail/email-delivery";
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { Document } from "mongoose";
 
@@ -139,6 +140,11 @@ export class Offer {
 
   @Prop({ type: String, enum: OfferStatus, default: OfferStatus.Draft })
   status: OfferStatus;
+
+  // Last e-mail of this document to the customer and whether it arrived
+  // (src/mail/email-delivery.ts, owner 12.12).
+  @Prop({ type: Object, default: null })
+  emailDelivery?: EmailDelivery | null;
 }
 
 export const OfferSchema = SchemaFactory.createForClass(Offer);

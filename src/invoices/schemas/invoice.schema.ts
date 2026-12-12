@@ -1,3 +1,4 @@
+import type { EmailDelivery } from "../../mail/email-delivery";
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { Document } from "mongoose";
 
@@ -242,6 +243,11 @@ export class Invoice {
 
   @Prop({ type: Number, default: 0 })
   reminderCount: number;
+
+  // Last e-mail of this document to the customer and whether it arrived
+  // (src/mail/email-delivery.ts, owner 12.12).
+  @Prop({ type: Object, default: null })
+  emailDelivery?: EmailDelivery | null;
 
   // Fortnox sync (src/fortnox): 'sent' | 'error' | null, the Fortnox
   // DocumentNumber, when it was sent and the last error.

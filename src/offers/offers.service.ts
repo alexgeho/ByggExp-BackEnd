@@ -1,3 +1,4 @@
+import { newDelivery } from "../mail/email-delivery";
 import { companyReplyTo } from "../mail/company-reply-to";
 import {
   BadRequestException,
@@ -247,11 +248,13 @@ export class OffersService {
       ...(no ? { lang: "nb" as const } : {}),
     });
 
+    const delivery = newDelivery("offer", result);
+    if (delivery) offer.emailDelivery = delivery;
     // Emailing a draft moves it to "sent".
     if (result.sent && offer.status === OfferStatus.Draft) {
       offer.status = OfferStatus.Sent;
-      await offer.save();
     }
+    if (delivery || offer.isModified("status")) await offer.save();
 
     return result;
   }
