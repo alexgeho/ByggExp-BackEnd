@@ -1,6 +1,7 @@
 import { DemoLead, DemoLeadSchema } from "../mail/schemas/demo-lead.schema";
 import { Module } from "@nestjs/common";
 import { MailModule } from "../mail/mail.module";
+import { EmailEventsModule } from "../email-events/email-events.module";
 import { MongooseModule } from "@nestjs/mongoose";
 import {
   Newsletter,
@@ -52,6 +53,7 @@ import {
       { name: DemoLead.name, schema: DemoLeadSchema },
     ]),
     MailModule,
+    EmailEventsModule,
   ],
   controllers: [MailerController, MailerPublicController],
   providers: [
