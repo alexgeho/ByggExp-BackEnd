@@ -1,3 +1,4 @@
+import { newDelivery } from "../mail/email-delivery";
 import { companyReplyTo } from "../mail/company-reply-to";
 import {
   BadRequestException,
@@ -115,12 +116,14 @@ export class InvoicesService {
       ...(isNorway(country) ? { lang: "nb" as const } : {}),
     });
 
+    const delivery = newDelivery("invoice", result);
+    if (delivery) invoice.emailDelivery = delivery;
     // Emailing a draft moves it to "sent" (a paid invoice stays paid).
     if (result.sent && invoice.status === InvoiceStatus.Draft) {
       invoice.status = InvoiceStatus.Sent;
       invoice.sentAt = new Date();
-      await invoice.save();
     }
+    if (delivery || invoice.isModified("status")) await invoice.save();
 
     return result;
   }
@@ -201,6 +204,8 @@ export class InvoicesService {
       ),
     });
 
+    const delivery = newDelivery("reminder", result);
+    if (delivery) invoice.emailDelivery = delivery;
     invoice.lastReminderAt = new Date();
     invoice.reminderCount = (invoice.reminderCount || 0) + 1;
     await invoice.save();
