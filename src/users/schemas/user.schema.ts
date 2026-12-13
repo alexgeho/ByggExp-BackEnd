@@ -1,3 +1,4 @@
+import type { EmailDelivery } from "../../mail/email-delivery";
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { Document } from "mongoose";
 
@@ -294,6 +295,11 @@ export class User {
     index: true,
   })
   accountStatus: UserAccountStatus;
+
+  // Last invite e-mail to this user and whether it arrived — delivered or
+  // failed only, never opens or clicks (src/mail/email-delivery.ts, owner 13.12).
+  @Prop({ type: Object, default: null })
+  emailDelivery?: EmailDelivery | null;
 
   @Prop({ type: String, default: null, select: false })
   emailVerificationToken?: string | null;

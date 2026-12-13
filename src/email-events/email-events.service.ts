@@ -3,6 +3,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import { Model } from "mongoose";
 import { Offer, OfferDocument } from "../offers/schemas/offer.schema";
 import { Invoice, InvoiceDocument } from "../invoices/schemas/invoice.schema";
+import { User, UserDocument } from "../users/schemas/user.schema";
 import { Company, CompanyDocument } from "../company/schemas/company.schema";
 import { MailService } from "../mail/mail.service";
 import { companyReplyTo } from "../mail/company-reply-to";
@@ -23,8 +24,8 @@ type BrevoEvent = {
 
 // Brevo transactional webhook → delivery status on the offer / invoice whose
 // mail it was, and a notice to the sending company when it did not arrive
-// (owner 12.12). Events for other mails (invites, login codes) match nothing
-// and are ignored. The Message-ID is random, so an event can only touch the
+// (owner 12.12), and on the worker whose invite it was (owner 13.12). Events
+// for other mails (login codes, resets) match nothing and are ignored. The Message-ID is random, so an event can only touch the
 // one document that mail belonged to.
 @Injectable()
 export class EmailEventsService {
@@ -34,6 +35,7 @@ export class EmailEventsService {
     @InjectModel(Offer.name) private readonly offerModel: Model<OfferDocument>,
     @InjectModel(Invoice.name)
     private readonly invoiceModel: Model<InvoiceDocument>,
+    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(Company.name)
     private readonly companyModel: Model<CompanyDocument>,
     private readonly mailService: MailService,
@@ -64,7 +66,9 @@ export class EmailEventsService {
     const filter = { "emailDelivery.messageId": messageId };
     const offer = await this.offerModel.findOne(filter).exec();
     const invoice = offer ? null : await this.invoiceModel.findOne(filter).exec();
-    const doc = offer || invoice;
+    const user =
+      offer || invoice ? null : await this.userModel.findOne(filter).exec();
+    const doc = offer || invoice || user;
     if (!doc?.emailDelivery) return false;
 
     const previous = doc.emailDelivery.status;
@@ -87,9 +91,11 @@ export class EmailEventsService {
       const kind = doc.emailDelivery.kind;
       const number = offer
         ? (offer as any).offerNumber
-        : (invoice as any).invoiceNumber;
+        : (invoice as any)?.invoiceNumber;
       const documentLabel =
-        kind === "offer"
+        kind === "invite"
+          ? "Inbjudan till ByggExp"
+          : kind === "offer"
           ? `Offert ${number}`
           : kind === "reminder"
             ? `Påminnelse för faktura ${number}`
@@ -103,9 +109,11 @@ export class EmailEventsService {
           documentLabel,
           recipient: doc.emailDelivery.to,
           reason: doc.emailDelivery.reason || "Mejlet kom inte fram",
-          path: offer
-            ? "/company/invoicing/offers"
-            : "/company/invoicing/invoices",
+          path: user
+            ? "/company/users"
+            : offer
+              ? "/company/invoicing/offers"
+              : "/company/invoicing/invoices",
         });
       }
       this.logger.log(

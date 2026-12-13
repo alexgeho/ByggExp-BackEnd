@@ -382,7 +382,7 @@ export class MailService {
     token: string,
     roleLabel: string,
     lang: string = "sv",
-  ): Promise<void> {
+  ): Promise<{ sent: boolean; to: string; messageId?: string }> {
     const verificationUrl = `${this.getApiPublicUrl()}/auth/verify-email?token=${encodeURIComponent(token)}`;
     const l = this.resolveMailLang(lang);
     const copy = inviteCopy[l]({ name, roleLabel });
@@ -412,16 +412,17 @@ export class MailService {
       this.logger.log(
         `User invite email for ${email} (${roleLabel}): ${verificationUrl}`,
       );
-      return;
+      return { sent: false, to: email };
     }
 
-    await this.transporter.sendMail({
+    const info = await this.transporter.sendMail({
       from: this.getFromAddress(),
       to: email,
       subject,
       text,
       html,
     });
+    return { sent: true, to: email, messageId: info?.messageId };
   }
 
   // Sent when a company invite is accepted. The invite link works once, so this
