@@ -1,3 +1,4 @@
+import { newDelivery } from "../mail/email-delivery";
 import {
   Subcontractor,
   SubcontractorDocument,
@@ -828,7 +829,7 @@ export class UsersService {
     let inviteEmailSent = false;
     if (this.mailService.isConfigured()) {
       try {
-        await this.mailService.sendUserInviteEmail(
+        const result = await this.mailService.sendUserInviteEmail(
           savedUser.email,
           savedUser.name,
           plainToken,
@@ -836,6 +837,7 @@ export class UsersService {
           languageCode(savedUser.language),
         );
         inviteEmailSent = true;
+        await this.saveInviteDelivery(savedUser, result);
       } catch (error) {
         this.logger.error(
           `Failed to send invite email to ${savedUser.email}`,
@@ -921,6 +923,19 @@ export class UsersService {
     return { ok: true, email: user.email };
   }
 
+  // The invite's Message-ID, so the Brevo webhook can mark it delivered or
+  // failed on the user (owner 13.12).
+  private async saveInviteDelivery(
+    user: UserDocument,
+    result: { sent: boolean; to: string; messageId?: string },
+  ): Promise<void> {
+    const delivery = newDelivery("invite", result);
+    if (!delivery) return;
+    user.emailDelivery = delivery;
+    user.markModified("emailDelivery");
+    await user.save();
+  }
+
   async resendInvite(userId: string): Promise<{ ok: true }> {
     const user = await this.userModel.findById(userId).exec();
     if (!user) {
@@ -942,13 +957,14 @@ export class UsersService {
     await user.save();
 
     try {
-      await this.mailService.sendUserInviteEmail(
+      const result = await this.mailService.sendUserInviteEmail(
         user.email,
         user.name,
         plainToken,
         this.getRoleLabel(user.role, languageCode(user.language)),
         languageCode(user.language),
       );
+      await this.saveInviteDelivery(user, result);
     } catch (error) {
       this.logger.error(
         `Failed to resend invite email to ${user.email}`,

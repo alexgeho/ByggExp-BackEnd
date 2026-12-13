@@ -33,3 +33,10 @@ describe("email delivery", () => {
     ).toBe("Adressen finns inte");
   });
 });
+
+describe("invite delivery (owner 13.12)", () => {
+  it("records a worker invite like a document mail", () => {
+    const d = newDelivery("invite", { sent: true, to: "w@b.se", messageId: "<I@byggexp.se>" });
+    expect(d).toMatchObject({ kind: "invite", to: "w@b.se", messageId: "i@byggexp.se", status: "sent" });
+  });
+});
