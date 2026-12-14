@@ -414,6 +414,20 @@ describe("PayrollService manual runs", () => {
     expect(xml).toContain('<agd:AvdrPrelSkatt faltkod="001">9000<');
   });
 
+  it("creates an empty lönebesked for a worker sent without rows (owner 14.12)", async () => {
+    const { service } = setup();
+    const run: any = await service.createManual(
+      {
+        ...dto,
+        payDate: "2026-12-23",
+        employees: [{ userId: dto.employees[0].userId, items: [] }],
+      },
+      admin,
+    );
+    expect(run.payDate).toBe("2026-12-23");
+    expect(run.lines[0]).toMatchObject({ amount: 0, tax: 0, net: 0 });
+  });
+
   it("prints every row on the payslip", async () => {
     const { service } = setup();
     const run: any = await service.createManual(dto, admin);
