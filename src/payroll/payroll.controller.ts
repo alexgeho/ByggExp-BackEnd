@@ -152,12 +152,7 @@ export class PayrollController {
     @Param("userId") userId: string,
     @Body() dto: LonebeskedDto,
   ) {
-    return this.payrollService.updateLonebesked(
-      id,
-      userId,
-      dto.items,
-      req.user,
-    );
+    return this.payrollService.updateLonebesked(id, userId, dto, req.user);
   }
 
   @Patch(":id/lines/:userId/status")
