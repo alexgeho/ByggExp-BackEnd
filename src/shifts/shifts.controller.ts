@@ -339,13 +339,16 @@ export class ShiftsController {
     @Request() req,
     @Param("id") id: string,
     @UploadedFiles() files: UploadedPhotoFile[],
+    @Body() body: { comment?: string },
   ) {
+    const comment = String(body?.comment || "").trim();
     const photos = (files || []).map((file) => ({
       name: file.originalname,
       url: `/uploads/shift-photos/${file.filename}`,
       mimeType: file.mimetype,
       size: file.size,
       uploadedAt: new Date(),
+      ...(comment ? { comment } : {}),
     }));
 
     return this.shiftsService.uploadPhotos(req.user, id, photos);
