@@ -958,7 +958,16 @@ export class PayrollService {
         phone,
         email: me?.email || company?.email || "",
       },
-      employees: mergeEmployees(rows),
+      // An empty lönebesked (nothing paid, no 050/051) is not declared.
+      employees: mergeEmployees(rows).filter(
+        (e) =>
+          e.gross ||
+          e.tax ||
+          e.benefitsOther ||
+          e.benefitsCar ||
+          e.carAllowance ||
+          e.travelAllowance,
+      ),
     };
     const sum = (f: (r: (typeof runs)[number]) => number) =>
       Math.round(runs.reduce((a, r) => a + (f(r) || 0), 0));

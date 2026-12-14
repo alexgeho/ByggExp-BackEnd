@@ -414,6 +414,46 @@ describe("PayrollService manual runs", () => {
     expect(xml).toContain('<agd:AvdrPrelSkatt faltkod="001">9000<');
   });
 
+  it("AGI from a lönebesked v2: month of the utbetalningsdag, 011/001, 050 and 051 (owner 14.12)", async () => {
+    const { service } = setup();
+    const run: any = await service.createManual(
+      {
+        ...dto,
+        payDate: "2026-11-25",
+        employees: [
+          {
+            userId: dto.employees[0].userId,
+            items: [
+              {
+                code: "11",
+                quantity: 160,
+                price: 200,
+                fromDate: "2026-10-01",
+                toDate: "2026-10-31",
+              },
+              { code: "811", quantity: 2 },
+              { code: "821", quantity: 10 },
+            ],
+          },
+          { userId: dto.employees[1].userId, items: [] },
+        ],
+      } as any,
+      admin,
+    );
+    run.status = PayrollStatus.Approved;
+    // Paid in November → belongs to the November declaration, not October.
+    expect((await service.agi("202610", admin)).summary.runs).toBe(0);
+    const { input, problems } = await service.agi("202611", admin);
+    expect(problems).toEqual([]);
+    // The empty lönebesked of the second worker is not declared.
+    expect(input.employees).toHaveLength(1);
+    const xml = buildAgiXml(input);
+    expect(xml).toContain('<agd:KontantErsattningUlagAG faltkod="011">32000<');
+    expect(xml).toMatch(/<agd:AvdrPrelSkatt faltkod="001">\d+</);
+    expect(xml).toContain('<agd:Bilersattning faltkod="050">1<');
+    expect(xml).toContain('<agd:Traktamente faltkod="051">1<');
+  });
+
   it("creates an empty lönebesked for a worker sent without rows (owner 14.12)", async () => {
     const { service } = setup();
     const run: any = await service.createManual(
