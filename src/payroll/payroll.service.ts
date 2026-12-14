@@ -372,6 +372,9 @@ export class PayrollService {
         lonearter,
       );
       if (line) lines.push(line);
+      // «Skapa även tomma lönebesked» (owner 14.12): a worker sent with no
+      // rows gets an empty lönebesked to fill in, as in Fortnox.
+      else if (!e.items?.length) lines.push(emptyLine(u));
     }
     if (!lines.length) {
       throw new BadRequestException("Enter hours or an amount for a worker");
@@ -519,15 +522,17 @@ export class PayrollService {
       run.taxRate ?? 30,
       await this.loneartService.list(run.companyId),
     );
-    if (!line) {
+    const old = run.lines[idx];
+    if (!line && items?.length) {
       throw new BadRequestException("Enter hours or an amount for a worker");
     }
-    const old = run.lines[idx];
-    line.comment = (dto.comment ?? old.comment ?? "").trim();
-    line.message = (dto.message ?? old.message ?? "").trim();
+    // All rows removed: the lönebesked stays, empty (like Fortnox).
+    const priced = line ?? emptyLine(u);
+    priced.comment = (dto.comment ?? old.comment ?? "").trim();
+    priced.message = (dto.message ?? old.message ?? "").trim();
     const plain = run.lines.map((l, i) =>
       i === idx
-        ? line
+        ? priced
         : ((l as unknown as { toObject?: () => PayrollLine }).toObject?.() ??
           l),
     );
@@ -1082,4 +1087,32 @@ async function logoDataUrl(logoUrl?: string | null): Promise<string> {
     return `data:image/${ext};base64,${buffer.toString("base64")}`;
   }
   return "";
+}
+
+// A lönebesked without rows (all zero) — filled in afterwards.
+function emptyLine(u: { _id: unknown; name?: string }): PayrollLine {
+  return {
+    userId: String(u._id),
+    name: u.name || "",
+    hours: 0,
+    rate: 0,
+    multiplier: 1,
+    hourType: "mixed",
+    amount: 0,
+    tax: 0,
+    net: 0,
+    items: [],
+    benefits: 0,
+    benefitsCar: 0,
+    taxFree: 0,
+    netDeductions: 0,
+    oneTimeTax: 0,
+    extraTax: 0,
+    rounding: 0,
+    feeBasis: 0,
+    vacationBasis: 0,
+    agi050: false,
+    agi051: false,
+    status: "draft",
+  } as unknown as PayrollLine;
 }
