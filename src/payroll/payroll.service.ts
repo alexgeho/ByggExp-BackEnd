@@ -564,6 +564,63 @@ export class PayrollService {
   }
 
   // «Markera klar» / back to utkast for one lönebesked of a draft run.
+  // «Radera» on a lönebesked (owner 14.12, like Fortnox): the worker leaves a
+  // draft run; the last one cannot go (delete the run instead).
+  async removeLonebesked(
+    id: string,
+    userId: string,
+    user: AuthUser,
+  ): Promise<PayrollRunDocument> {
+    const run = await this.findOne(id, user);
+    if (run.status !== PayrollStatus.Draft) {
+      throw new BadRequestException("Only a draft payroll run can be edited");
+    }
+    const rest = (run.lines || [])
+      .filter((l) => String(l.userId) !== String(userId))
+      .map(
+        (l) =>
+          (l as unknown as { toObject?: () => PayrollLine }).toObject?.() ?? l,
+      );
+    if (rest.length === run.lines.length) {
+      throw new NotFoundException("No payslip for that worker");
+    }
+    if (!rest.length) {
+      throw new BadRequestException(
+        "The last lönebesked cannot be removed — delete the payroll run",
+      );
+    }
+    const lines = await this.withEmployerFees(
+      rest,
+      run.companyId,
+      runPayDate(run),
+      String(run._id),
+    );
+    const updated = await this.payrollModel
+      .findOneAndUpdate(
+        {
+          _id: run._id,
+          companyId: run.companyId,
+          status: PayrollStatus.Draft,
+          updatedAt: (run as unknown as { updatedAt: Date }).updatedAt,
+        },
+        {
+          $set: runFigures(
+            lines,
+            run.taxRate ?? 30,
+            run.employerRate ?? EMPLOYER_FEE_GENERAL,
+          ),
+        },
+        { new: true },
+      )
+      .exec();
+    if (!updated) {
+      throw new ConflictException(
+        "The payroll run changed meanwhile — reload and try again",
+      );
+    }
+    return updated;
+  }
+
   async setLonebeskedStatus(
     id: string,
     userId: string,

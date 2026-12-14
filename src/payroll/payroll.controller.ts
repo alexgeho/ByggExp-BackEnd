@@ -155,6 +155,15 @@ export class PayrollController {
     return this.payrollService.updateLonebesked(id, userId, dto, req.user);
   }
 
+  @Delete(":id/lines/:userId")
+  removeLonebesked(
+    @Request() req,
+    @Param("id") id: string,
+    @Param("userId") userId: string,
+  ) {
+    return this.payrollService.removeLonebesked(id, userId, req.user);
+  }
+
   @Patch(":id/lines/:userId/status")
   setLonebeskedStatus(
     @Request() req,
