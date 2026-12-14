@@ -46,6 +46,16 @@ export class PayrollItem {
   @Prop({ type: String, default: "" })
   note?: string;
 
+  // Från / Till datum and Projekt of a lönebesked row (owner 14.12, Fortnox).
+  @Prop({ type: String, default: null })
+  fromDate?: string | null;
+
+  @Prop({ type: String, default: null })
+  toDate?: string | null;
+
+  @Prop({ type: String, default: null })
+  projectId?: string | null;
+
   @Prop({ type: String, default: null })
   kind?: string | null;
 
@@ -184,6 +194,14 @@ export class PayrollLine {
   // Lönebesked status within a draft run: draft → ready («Markera klar»).
   @Prop({ type: String, enum: ["draft", "ready"], default: "draft" })
   status?: "draft" | "ready";
+
+  // Kommentar (admin only) and Personligt meddelande (printed on the
+  // lönespec) — owner 14.12, like Fortnox.
+  @Prop({ type: String, default: "" })
+  comment?: string;
+
+  @Prop({ type: String, default: "" })
+  message?: string;
 }
 
 export const PayrollLineSchema = SchemaFactory.createForClass(PayrollLine);
@@ -202,6 +220,11 @@ export class PayrollRun {
 
   @Prop({ required: true })
   periodTo: string;
+
+  // Utbetalningsdag chosen in «Skapa lönebesked» (owner 14.12). Empty on old
+  // runs: then the pay date is periodTo (or paidAt once paid).
+  @Prop({ type: String, default: null })
+  payDate?: string | null;
 
   // Where the hours came from: the hours grid's "planned", "actual" (GPS) or
   // "manual" measure, or "entered" (ENTERED_BASIS) = typed in on Löner.

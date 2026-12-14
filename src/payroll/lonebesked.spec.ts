@@ -31,6 +31,7 @@ describe("lönebesked (mockup: Ingus, november 2026)", () => {
   const rows = [
     { code: "11", quantity: 160 },
     { code: "1431", quantity: 8 },
+    { code: "224" },
     { code: "811", quantity: 5 },
     { code: "862", quantity: 2 },
     { code: "821", quantity: 42 },
@@ -38,7 +39,7 @@ describe("lönebesked (mockup: Ingus, november 2026)", () => {
     { code: "9351", amount: 2000 },
   ];
 
-  it("prices every row and adds semesterersättning 12 %", () => {
+  it("prices every row; semesterersättning 224 takes 12 % by default", () => {
     const t = computeLonebesked(rows, ctx());
     const by = Object.fromEntries(t.rows.map((r) => [r.code, r]));
     expect(by["11"]).toMatchObject({ price: 216.5, amount: 34640 });
@@ -47,7 +48,7 @@ describe("lönebesked (mockup: Ingus, november 2026)", () => {
       quantity: 12,
       price: 37238,
       amount: 4468.56,
-      auto: true,
+      auto: false,
     });
     expect(by["811"]).toMatchObject({ price: 300, amount: 1500 });
     expect(by["862"]).toMatchObject({ price: -105, amount: -210 });
@@ -74,6 +75,11 @@ describe("lönebesked (mockup: Ingus, november 2026)", () => {
 });
 
 describe("lönebesked rules", () => {
+  it("semesterersättning never appears by itself (owner 14.12, like Fortnox)", () => {
+    const t = computeLonebesked([{ code: "11", quantity: 160 }], ctx());
+    expect(t.rows.map((r) => r.code)).toEqual(["11"]);
+  });
+
   it("no semesterersättning for månadslön, or when 224 is set to 0 %", () => {
     expect(
       computeLonebesked([{ code: "12", amount: 30000 }], ctx()).rows,
@@ -153,7 +159,7 @@ describe("lönebesked rules", () => {
 
   it("a company's change to a löneart is used", () => {
     const t = computeLonebesked(
-      [{ code: "11", quantity: 10 }],
+      [{ code: "11", quantity: 10 }, { code: "224" }],
       ctx({ lonearter: mergeLonearter([{ code: "224", priceValue: 13 }]) }),
     );
     expect(t.rows.find((r) => r.code === "224")?.amount).toBe(281.45);

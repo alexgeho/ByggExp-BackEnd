@@ -44,10 +44,11 @@ export function birthYearFromPersonalNumber(
 // period — the same basis AGI uses to pick the reporting month.
 export function runPayDate(run: {
   paidAt?: Date | string | null;
+  payDate?: string | null;
   periodTo?: string | null;
 }): string {
   if (run.paidAt) return new Date(run.paidAt).toISOString().slice(0, 10);
-  return String(run.periodTo || "").slice(0, 10);
+  return String(run.payDate || run.periodTo || "").slice(0, 10);
 }
 
 function rateFor(

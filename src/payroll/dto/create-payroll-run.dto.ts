@@ -103,6 +103,19 @@ export class ManualPayrollItemDto {
   @IsOptional()
   note?: string;
 
+  // Från / Till datum and Projekt (owner 14.12, like Fortnox).
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsOptional()
+  fromDate?: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsOptional()
+  toDate?: string;
+
+  @IsMongoId()
+  @IsOptional()
+  projectId?: string;
+
   @IsString()
   @MaxLength(80)
   @IsOptional()
@@ -150,6 +163,12 @@ export class ManualPayrollRunDto {
   @IsISO8601({ strict: true })
   periodTo: string;
 
+  // Utbetalningsdag (owner 14.12, «Skapa lönebesked»).
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsISO8601({ strict: true })
+  @IsOptional()
+  payDate?: string;
+
   @IsNumber()
   @Min(0)
   @Max(100)
@@ -172,6 +191,17 @@ export class LonebeskedDto {
   @ValidateNested({ each: true })
   @Type(() => ManualPayrollItemDto)
   items: ManualPayrollItemDto[];
+
+  // Kommentar (only here) and Personligt meddelande (on the lönespec).
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  comment?: string;
+
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  message?: string;
 }
 
 export class LonebeskedPreviewDto extends LonebeskedDto {

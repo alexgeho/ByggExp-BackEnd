@@ -1,3 +1,6 @@
+import { existsSync } from "fs";
+import { readFile } from "fs/promises";
+import * as path from "path";
 import {
   BadRequestException,
   ConflictException,
@@ -32,6 +35,7 @@ import {
 } from "./employer-fee";
 import {
   CreatePayrollRunDto,
+  LonebeskedDto,
   LonebeskedPreviewDto,
   ManualPayrollItemDto,
   ManualPayrollRunDto,
@@ -77,15 +81,56 @@ export class PayrollService {
     if (!line) {
       throw new NotFoundException("No payslip for that worker in this run");
     }
-    const company = await this.companyModel
-      .findById(run.companyId)
-      .select("name orgNumber")
-      .lean()
-      .exec();
+    const [company, worker, sameYear] = await Promise.all([
+      this.companyModel
+        .findById(run.companyId)
+        .select("name orgNumber address city phone email website logoUrl")
+        .lean()
+        .exec(),
+      this.userModel
+        .findOne({ _id: userId, companyId: run.companyId })
+        .select("payrollEmployeeId")
+        .lean()
+        .exec(),
+      this.payrollModel
+        .find({
+          companyId: run.companyId,
+          "lines.userId": String(userId),
+          status: { $in: [PayrollStatus.Approved, PayrollStatus.Paid] },
+        })
+        .select("paidAt payDate periodTo lines.userId lines.amount lines.tax")
+        .lean()
+        .exec(),
+    ]);
+    // Ack. bruttolön / preliminärskatt: this year's approved or paid runs up
+    // to this pay date, plus this payslip (Fortnox prints both).
+    const payDate = runPayDate(run);
+    let ytdGross = Number(line.amount) || 0;
+    let ytdTax = Number(line.tax) || 0;
+    for (const r of sameYear) {
+      if (String(r._id) === String(run._id)) continue;
+      const d = runPayDate(r);
+      if (d.slice(0, 4) !== payDate.slice(0, 4) || d > payDate) continue;
+      for (const l of r.lines || []) {
+        if (String(l.userId) !== String(userId)) continue;
+        ytdGross += Number(l.amount) || 0;
+        ytdTax += Number(l.tax) || 0;
+      }
+    }
 
     const html = buildPayslipHtml({
       companyName: company?.name,
       orgNumber: company?.orgNumber,
+      address: company?.address,
+      city: company?.city,
+      phone: company?.phone,
+      email: company?.email,
+      website: company?.website,
+      logoDataUrl: await logoDataUrl(company?.logoUrl),
+      employeeNo: worker?.payrollEmployeeId || "",
+      payDate,
+      ytdGross: round2(ytdGross),
+      ytdTax: round2(ytdTax),
       periodFrom: run.periodFrom,
       periodTo: run.periodTo,
       taxRate: run.taxRate,
@@ -204,13 +249,14 @@ export class PayrollService {
     const lines = await this.withEmployerFees(
       await this.buildManualLines(dto, companyId, taxRate, []),
       companyId,
-      dto.periodTo,
+      dto.payDate || dto.periodTo,
       null,
     );
     const run = new this.payrollModel({
       companyId,
       periodFrom: dto.periodFrom,
       periodTo: dto.periodTo,
+      payDate: dto.payDate || null,
       basis: ENTERED_BASIS,
       projectId: null,
       status: PayrollStatus.Draft,
@@ -244,7 +290,11 @@ export class PayrollService {
         (run.lines || []).map((l) => String(l.userId)),
       ),
       run.companyId,
-      runPayDate({ paidAt: run.paidAt, periodTo: dto.periodTo }),
+      runPayDate({
+        paidAt: run.paidAt,
+        payDate: dto.payDate ?? run.payDate,
+        periodTo: dto.periodTo,
+      }),
       String(run._id),
     );
     // Write only if it is still a manual draft of this company — an approve
@@ -261,6 +311,7 @@ export class PayrollService {
           $set: {
             periodFrom: dto.periodFrom,
             periodTo: dto.periodTo,
+            ...(dto.payDate ? { payDate: dto.payDate } : {}),
             ...runFigures(
               lines,
               taxRate,
@@ -316,7 +367,7 @@ export class PayrollService {
       const line = await this.priceLine(
         u,
         e.items,
-        dto.periodTo,
+        dto.payDate || dto.periodTo,
         taxRate,
         lonearter,
       );
@@ -444,9 +495,10 @@ export class PayrollService {
   async updateLonebesked(
     id: string,
     userId: string,
-    items: ManualPayrollItemDto[],
+    dto: LonebeskedDto,
     user: AuthUser,
   ): Promise<PayrollRunDocument> {
+    const { items } = dto;
     const run = await this.findOne(id, user);
     if (run.status !== PayrollStatus.Draft) {
       throw new BadRequestException("Only a draft payroll run can be edited");
@@ -463,13 +515,16 @@ export class PayrollService {
     const line = await this.priceLine(
       u,
       items,
-      run.periodTo,
+      runPayDate(run),
       run.taxRate ?? 30,
       await this.loneartService.list(run.companyId),
     );
     if (!line) {
       throw new BadRequestException("Enter hours or an amount for a worker");
     }
+    const old = run.lines[idx];
+    line.comment = (dto.comment ?? old.comment ?? "").trim();
+    line.message = (dto.message ?? old.message ?? "").trim();
     const plain = run.lines.map((l, i) =>
       i === idx
         ? line
@@ -605,9 +660,12 @@ export class PayrollService {
           $or: [
             { paidAt: { $gte: monthStart, $lt: nextMonth } },
             { paidAt: null, periodTo: { $gte: `${ym}-01`, $lte: `${ym}-31` } },
+            { paidAt: null, payDate: { $gte: `${ym}-01`, $lte: `${ym}-31` } },
           ],
         })
-        .select("paidAt periodTo lines.userId lines.amount lines.feeBasis")
+        .select(
+          "paidAt payDate periodTo lines.userId lines.amount lines.feeBasis",
+        )
         .lean()
         .exec(),
     ]);
@@ -934,6 +992,9 @@ function toRowInputs(
         amount: i.amount ?? null,
         label: i.label,
         note: i.note,
+        fromDate: i.fromDate,
+        toDate: i.toDate,
+        projectId: i.projectId,
       };
     }
     const code = LEGACY_TYPE_CODES[i.type || ""] || "135";
@@ -947,4 +1008,21 @@ function toRowInputs(
         }
       : { code, amount: i.amount ?? 0, label: i.label };
   });
+}
+
+// Company logo as a data URL for the lönespec PDF (same lookup as invoices:
+// stored under the app folder or public/). Remote URLs are left out.
+async function logoDataUrl(logoUrl?: string | null): Promise<string> {
+  if (!logoUrl || /^https?:\/\//.test(logoUrl)) return "";
+  const rel = logoUrl.startsWith("/") ? logoUrl.slice(1) : logoUrl;
+  for (const filePath of [
+    path.join(process.cwd(), rel),
+    path.join(process.cwd(), "public", rel),
+  ]) {
+    if (!existsSync(filePath)) continue;
+    const buffer = await readFile(filePath);
+    const ext = path.extname(filePath).slice(1) || "png";
+    return `data:image/${ext};base64,${buffer.toString("base64")}`;
+  }
+  return "";
 }

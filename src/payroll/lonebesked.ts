@@ -9,8 +9,8 @@
 //   Skattefritt     taxFree rows, added after tax (050 / 051 crosses)
 //   Avdrag          netDeduction rows, after tax
 //   Att utbetala    rounded to whole kronor (öresavrundning)
-//   Semesterersättning (224) is added by itself for hourly paid workers:
-//   its % of the semestergrundande rows in the period.
+//   Semesterersättning (224) only when the row is added (owner 14.12, as in
+//   Fortnox): its % of the semestergrundande rows in the period.
 
 import { AgiBox, Loneart, LoneartKind } from "./lonearter";
 import { skvAmount } from "./skv-rates";
@@ -24,6 +24,9 @@ export type LonebeskedRowInput = {
   amount?: number | null;
   label?: string | null;
   note?: string | null;
+  fromDate?: string | null;
+  toDate?: string | null;
+  projectId?: string | null;
 };
 
 export type LonebeskedRow = {
@@ -31,6 +34,9 @@ export type LonebeskedRow = {
   name: string;
   label: string;
   note: string;
+  fromDate?: string | null;
+  toDate?: string | null;
+  projectId?: string | null;
   kind: LoneartKind;
   unit: string;
   quantity: number;
@@ -129,6 +135,9 @@ function priceRow(
     note: String(input.note || "")
       .trim()
       .slice(0, 120),
+    fromDate: input.fromDate || null,
+    toDate: input.toDate || null,
+    projectId: input.projectId || null,
     kind: art.kind,
     unit: art.unit,
     quantity: qty ?? 0,
@@ -153,34 +162,26 @@ export function computeLonebesked(
 ): LonebeskedTotals {
   const byCode = new Map(ctx.lonearter.map((l) => [l.code, l]));
   const rows: LonebeskedRow[] = [];
-  let manualVacation = false;
   for (const i of inputs || []) {
     const art = byCode.get(String(i.code));
     if (!art) throw new LonebeskedError(`unknown-loneart:${i.code}`);
     if (art.priceSource === "percent") {
-      manualVacation = true;
       continue; // priced below, once the basis is known
     }
     const row = priceRow(i, art, ctx);
     if (row) rows.push(row);
   }
 
-  // Semesterersättning: typed-in % wins; else automatic for hourly paid
-  // workers when the löneart is active.
+  // Semesterersättning: only a typed-in row (owner 14.12, like Fortnox — no
+  // row appears by itself).
   const vacationBasis = round2(
     rows.filter((r) => r.vacationBasis).reduce((s, r) => s + r.amount, 0),
-  );
-  const pctArt = ctx.lonearter.find(
-    (l) => l.priceSource === "percent" && l.active,
   );
   const typed = (inputs || []).find(
     (i) => byCode.get(String(i.code))?.priceSource === "percent",
   );
-  const hourly = rows.some(
-    (r) => byCode.get(r.code)?.priceSource === "hourlyRate" && r.amount > 0,
-  );
-  const vacArt = typed ? byCode.get(String(typed.code)) : pctArt;
-  if (vacArt && vacationBasis > 0 && (typed || (hourly && !manualVacation))) {
+  const vacArt = typed ? byCode.get(String(typed.code)) : null;
+  if (vacArt && vacationBasis > 0) {
     const pct = round2(typed?.quantity ?? vacArt.priceValue);
     const amount = round2((vacationBasis * pct) / 100);
     if (pct > 0 && amount) {
@@ -199,7 +200,7 @@ export function computeLonebesked(
         tax: vacArt.tax,
         employerFee: vacArt.employerFee,
         vacationBasis: false,
-        auto: !typed,
+        auto: false,
         type: vacArt.code,
         hours: 0,
         rate: 0,

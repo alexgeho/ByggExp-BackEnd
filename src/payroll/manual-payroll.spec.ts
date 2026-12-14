@@ -418,9 +418,10 @@ describe("PayrollService manual runs", () => {
     const { service } = setup();
     const run: any = await service.createManual(dto, admin);
     const html = buildPayslipHtml({ line: run.lines[0], taxRate: 30 });
-    // Rows are lönearter now: number + name.
-    expect(html).toContain("11 Timlön");
-    expect(html).toContain("1431 Övertid");
+    // Rows show the löneart's name, like Fortnox' lönespec (owner 14.12).
+    expect(html).toContain("Timlön");
+    expect(html).toContain("Övertid");
+    expect(html).toContain("ATT UTBETALA");
     expect(html).toContain("35");
     const monthly = buildPayslipHtml({ line: run.lines[1] });
     expect(monthly).toContain("Månadslön");
