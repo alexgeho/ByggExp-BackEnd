@@ -26,6 +26,8 @@ export class ShiftPhotoFile {
   mimeType?: string;
   size?: number;
   uploadedAt?: Date;
+  // What the photo shows, written when it is taken (owner 14.12).
+  comment?: string;
 }
 
 @Schema({ timestamps: true })
@@ -221,6 +223,7 @@ export class Shift {
         mimeType: { type: String },
         size: { type: Number },
         uploadedAt: { type: Date },
+        comment: { type: String },
       },
     ],
     default: [],

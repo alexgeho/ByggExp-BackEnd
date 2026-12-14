@@ -2577,6 +2577,7 @@ export class ShiftsService {
         mimeType: photo.mimeType,
         size: photo.size,
         uploadedAt: photo.uploadedAt,
+        comment: photo.comment || "",
       })),
       segments: (shift.segments || []).map((segment) => ({
         startedAt: segment.startedAt,
