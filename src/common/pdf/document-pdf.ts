@@ -340,8 +340,12 @@ export function text(value?: string | number | null): string {
   return escapeHtml(String(value));
 }
 
+// Row texts may carry bold made in the admin (<b>…</b>, owner 15.12): only a
+// closed <b>…</b> pair is turned back into bold, everything else stays escaped.
 export function multilineText(value?: string): string {
-  return text(value).replaceAll("\n", "<br>");
+  return text(value)
+    .replace(/&lt;b&gt;([\s\S]*?)&lt;\/b&gt;/g, "<b>$1</b>")
+    .replaceAll("\n", "<br>");
 }
 
 // Every printed word and number format, per seller country. The Swedish set is
