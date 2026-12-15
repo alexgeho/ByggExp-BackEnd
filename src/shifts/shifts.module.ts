@@ -12,6 +12,7 @@ import {
 } from "../hours/schemas/hour-adjustment.schema";
 import { Shift, ShiftSchema } from "./schemas/shift.schema";
 import { ShiftEvent, ShiftEventSchema } from "./schemas/shift-event.schema";
+import { LoosePhoto, LoosePhotoSchema } from "./schemas/loose-photo.schema";
 import { ShiftsController } from "./shifts.controller";
 import { ShiftsService } from "./shifts.service";
 import { KorjournalService } from "./korjournal.service";
@@ -30,6 +31,7 @@ import { Expense, ExpenseSchema } from "../expenses/schemas/expense.schema";
       { name: Ata.name, schema: AtaSchema },
       { name: HourAdjustment.name, schema: HourAdjustmentSchema },
       { name: Expense.name, schema: ExpenseSchema },
+      { name: LoosePhoto.name, schema: LoosePhotoSchema },
     ]),
     NotificationsModule,
     UsersModule,
