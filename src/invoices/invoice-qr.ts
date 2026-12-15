@@ -9,6 +9,8 @@ export type InvoiceQrInput = {
   amount?: number;
   bankgiro?: string;
   plusgiro?: string;
+  // Plain bank account (clearing + kontonummer): QR type BBAN.
+  bankAccount?: string;
 };
 
 // Compact a "YYYY-MM-DD" (or similar) date into the "YYYYMMDD" form the
@@ -30,7 +32,8 @@ function toCompactDate(value?: string): string {
 export async function buildInvoiceQrDataUrl(
   input: InvoiceQrInput,
 ): Promise<string> {
-  const account = input.bankgiro || input.plusgiro || "";
+  const bban = (input.bankAccount || "").replace(/\D/g, "");
+  const account = input.bankgiro || input.plusgiro || bban;
   if (!account.trim()) {
     return "";
   }
@@ -44,7 +47,7 @@ export async function buildInvoiceQrDataUrl(
     idt: toCompactDate(input.invoiceDate),
     ddt: toCompactDate(input.dueDate),
     due: Number(input.amount) || 0,
-    pt: input.bankgiro ? "BG" : "PG",
+    pt: input.bankgiro ? "BG" : input.plusgiro ? "PG" : "BBAN",
     acc: account,
   };
 

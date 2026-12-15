@@ -728,11 +728,24 @@ export class InvoicesService {
       !footer.vatNumber ||
       !footer.vatStatus ||
       (!footer.bankgiro && !footer.plusgiro && !footer.bankAccount);
-    if (!logoUrl || footerBlank || no) {
+    // A DRAFT has not been sent yet: it always shows the company's CURRENT
+    // details (a phone or bank account fixed in the profile reaches the draft).
+    const draft = invoice.status === InvoiceStatus.Draft;
+    if (!logoUrl || footerBlank || no || draft) {
       const company = await this.companyModel
         .findById(invoice.companyId)
         .lean()
         .exec();
+      if (draft && company) {
+        logoUrl = company.logoUrl || logoUrl;
+        for (const k of [
+          "name", "address", "city", "phone", "email", "website",
+          "orgNumber", "vatNumber", "bankgiro", "plusgiro", "bankAccount",
+        ] as const) {
+          const v = (company as Record<string, unknown>)[k];
+          if (typeof v === "string" && v.trim()) footer[k] = v;
+        }
+      }
       if (!logoUrl) {
         logoUrl = company?.logoUrl ?? null;
       }
@@ -781,6 +794,7 @@ export class InvoicesService {
           amount: data.roundedTotal ?? data.total,
           bankgiro: footer.bankgiro,
           plusgiro: footer.plusgiro,
+          bankAccount: footer.bankAccount,
         });
 
     return embedPdfFonts(buildInvoicePdfHtmlPuppeteer(data, logoDataUrl));
