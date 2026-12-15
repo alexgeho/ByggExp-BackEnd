@@ -98,8 +98,8 @@ export const COMPETITORS: Competitor[] = [
   },
 ];
 
-// ByggExp: 299 kr/month for the office + 69 kr per worker (site prices 2026-10-21).
-export const byggexpMonthly = (users: number) => 299 + Math.max(0, users) * 69;
+// ByggExp: 290 kr/month for the office + 69 kr per worker (site prices 2026-10-21).
+export const byggexpMonthly = (users: number) => 290 + Math.max(0, users) * 69;
 
 export const findCompetitor = (text: string): Competitor | null =>
   COMPETITORS.find((c) => c.match.test(String(text || ""))) || null;

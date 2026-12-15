@@ -6,13 +6,13 @@ import {
 
 describe("competitor savings", () => {
   it("prices ByggExp per team size", () => {
-    expect(byggexpMonthly(0)).toBe(299);
-    expect(byggexpMonthly(5)).toBe(299 + 5 * 69);
+    expect(byggexpMonthly(0)).toBe(290);
+    expect(byggexpMonthly(5)).toBe(290 + 5 * 69);
   });
 
   it("computes Bygglet savings from list prices", () => {
     const five = savingsFor("Bygglet").find((s) => s.users === 5);
-    expect(five).toEqual({ users: 5, theirs: 2337, ours: 644, saving: 1693 });
+    expect(five).toEqual({ users: 5, theirs: 2337, ours: 635, saving: 1702 });
   });
 
   it("has no figure when the price is not public", () => {
