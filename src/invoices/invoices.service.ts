@@ -726,7 +726,7 @@ export class InvoicesService {
       !footer.orgNumber ||
       !footer.vatNumber ||
       !footer.vatStatus ||
-      (!footer.bankgiro && !footer.plusgiro);
+      (!footer.bankgiro && !footer.plusgiro && !footer.bankAccount);
     if (!logoUrl || footerBlank || no) {
       const company = await this.companyModel
         .findById(invoice.companyId)
@@ -746,6 +746,7 @@ export class InvoicesService {
         footer.vatNumber = footer.vatNumber || company.vatNumber || "";
         footer.bankgiro = footer.bankgiro || company.bankgiro || "";
         footer.plusgiro = footer.plusgiro || company.plusgiro || "";
+        footer.bankAccount = footer.bankAccount || company.bankAccount || "";
         if (no) {
           footer.kontonummer = footer.kontonummer || company.kontonummer || "";
           footer.mvaRegistered =
@@ -877,6 +878,7 @@ export class InvoicesService {
       vatStatus,
       bankgiro: company?.bankgiro || "",
       plusgiro: company?.plusgiro || "",
+      bankAccount: company?.bankAccount || "",
       ...(noFields || {}),
     };
   }

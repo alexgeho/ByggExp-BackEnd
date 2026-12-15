@@ -78,6 +78,9 @@ export class InvoiceCompanyFooter {
   @Prop({ default: "" })
   plusgiro?: string;
 
+  @Prop({ default: "" })
+  bankAccount?: string;
+
   // Norway only (no defaults, so Swedish documents stay as they were).
   @Prop({ type: String })
   kontonummer?: string;

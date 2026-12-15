@@ -27,6 +27,9 @@ export type InvoicePdfCompanyFooter = {
   vatStatus?: string;
   bankgiro?: string;
   plusgiro?: string;
+  // Plain bank account (clearing + kontonummer) — printed as «Företagskonto» when
+  // the company has no Bankgiro/Plusgiro.
+  bankAccount?: string;
   // Optional bank details shown on the summary band (reference layout). Rendered
   // only when present — most companies bill via Bankgiro/Plusgiro alone.
   iban?: string;
@@ -657,8 +660,10 @@ export function buildFooter(footer: InvoicePdfCompanyFooter = {}): string {
     ? "Bankgiro"
     : footer.plusgiro
       ? "Plusgiro"
-      : "Bankgiro";
-  const giroValue = footer.bankgiro || footer.plusgiro || "";
+      : footer.bankAccount
+        ? "Företagskonto"
+        : "";
+  const giroValue = footer.bankgiro || footer.plusgiro || footer.bankAccount || "";
 
   return `
     <div class="invoice-footer">
@@ -669,10 +674,10 @@ export function buildFooter(footer: InvoicePdfCompanyFooter = {}): string {
       <div>
         <b>Telefon</b>${text(footer.phone)}
         <b class="gap">E-post</b>${text(footer.email)}
-        <b class="gap">Webbadress</b>${text(footer.website)}
+        ${footer.website ? `<b class="gap">Webbadress</b>${text(footer.website)}` : ""}
       </div>
       <div>
-        <b>${giroLabel}</b>${text(giroValue)}
+        ${giroLabel ? `<b>${giroLabel}</b>${text(giroValue)}` : ""}
       </div>
       <div>
         <b>Organisationsnr</b>${text(footer.orgNumber)}

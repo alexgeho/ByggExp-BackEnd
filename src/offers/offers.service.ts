@@ -282,6 +282,7 @@ export class OffersService {
       // Same footer as the invoice: the giro column.
       bankgiro: company?.bankgiro || "",
       plusgiro: company?.plusgiro || "",
+      bankAccount: company?.bankAccount || "",
       // Norway only — the Swedish footer never prints these.
       ...(isNorway(company?.country)
         ? {
