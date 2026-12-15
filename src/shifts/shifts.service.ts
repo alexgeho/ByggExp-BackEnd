@@ -1,4 +1,8 @@
 import {
+  LoosePhoto,
+  LoosePhotoDocument,
+} from "./schemas/loose-photo.schema";
+import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -173,6 +177,8 @@ export class ShiftsService {
     @InjectModel(HourAdjustment.name)
     private readonly adjustmentModel: Model<HourAdjustmentDocument>,
     @InjectModel(Ata.name) private readonly ataModel: Model<AtaDocument>,
+    @InjectModel(LoosePhoto.name)
+    private readonly loosePhotoModel: Model<LoosePhotoDocument>,
     private readonly notificationsService: NotificationsService,
     private readonly usersService: UsersService,
   ) {}
@@ -1767,6 +1773,71 @@ export class ShiftsService {
       return ShiftEventSource.Gps;
     }
     return ShiftEventSource.Manual;
+  }
+
+  // Photos taken with no running shift (owner 15.12) — the worker's own.
+  async addLoosePhotos(user: AuthenticatedUser, files: ShiftPhotoFile[]) {
+    const created = await this.loosePhotoModel.insertMany(
+      files.map((file) => ({ ...file, workerId: user.userId })),
+    );
+    return created.map((photo) => this.serializeLoosePhoto(photo));
+  }
+
+  async listLoosePhotos(user: AuthenticatedUser) {
+    const photos = await this.loosePhotoModel
+      .find({ workerId: user.userId })
+      .sort({ uploadedAt: -1 })
+      .exec();
+    return photos.map((photo) => this.serializeLoosePhoto(photo));
+  }
+
+  // Move a loose photo into one of the worker's own shifts.
+  async assignLoosePhoto(
+    user: AuthenticatedUser,
+    photoId: string,
+    shiftId: string,
+  ) {
+    const photo = await this.loosePhotoModel
+      .findOne({ _id: photoId, workerId: user.userId })
+      .exec();
+    if (!photo) {
+      throw new NotFoundException(`Photo with ID "${photoId}" not found`);
+    }
+    const shift = await this.findOwnedShift(user.userId, shiftId);
+    shift.photos = [
+      ...(shift.photos || []),
+      {
+        name: photo.name,
+        url: photo.url,
+        mimeType: photo.mimeType,
+        size: photo.size,
+        uploadedAt: photo.uploadedAt,
+        ...(photo.comment ? { comment: photo.comment } : {}),
+      },
+    ];
+    await shift.save();
+    await this.loosePhotoModel.deleteOne({ _id: photo._id }).exec();
+    return this.serializeShift(shift);
+  }
+
+  private serializeLoosePhoto(photo: {
+    _id: unknown;
+    name: string;
+    url: string;
+    mimeType?: string;
+    size?: number;
+    uploadedAt?: Date;
+    comment?: string;
+  }) {
+    return {
+      id: String(photo._id),
+      name: photo.name,
+      url: photo.url,
+      mimeType: photo.mimeType,
+      size: photo.size,
+      uploadedAt: photo.uploadedAt,
+      comment: photo.comment || "",
+    };
   }
 
   private async findOwnedShift(userId: string, shiftId: string) {

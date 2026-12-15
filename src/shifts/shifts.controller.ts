@@ -354,6 +354,66 @@ export class ShiftsController {
     return this.shiftsService.uploadPhotos(req.user, id, photos);
   }
 
+  // Photos taken with no running shift stay on their own (owner 15.12).
+  @Post("photos")
+  @Roles(
+    UserRole.SuperAdmin,
+    UserRole.CompanyAdmin,
+    UserRole.ProjectAdmin,
+    UserRole.Worker,
+  )
+  @UseInterceptors(
+    FilesInterceptor("photos", 10, { storage: shiftPhotosStorage }),
+  )
+  uploadLoosePhotos(
+    @Request() req,
+    @UploadedFiles() files: UploadedPhotoFile[],
+    @Body() body: { comment?: string },
+  ) {
+    const comment = String(body?.comment || "").trim();
+    return this.shiftsService.addLoosePhotos(
+      req.user,
+      (files || []).map((file) => ({
+        name: file.originalname,
+        url: `/uploads/shift-photos/${file.filename}`,
+        mimeType: file.mimetype,
+        size: file.size,
+        uploadedAt: new Date(),
+        ...(comment ? { comment } : {}),
+      })),
+    );
+  }
+
+  @Get("photos/loose")
+  @Roles(
+    UserRole.SuperAdmin,
+    UserRole.CompanyAdmin,
+    UserRole.ProjectAdmin,
+    UserRole.Worker,
+  )
+  listLoosePhotos(@Request() req) {
+    return this.shiftsService.listLoosePhotos(req.user);
+  }
+
+  @Post("photos/loose/:photoId/assign")
+  @Roles(
+    UserRole.SuperAdmin,
+    UserRole.CompanyAdmin,
+    UserRole.ProjectAdmin,
+    UserRole.Worker,
+  )
+  assignLoosePhoto(
+    @Request() req,
+    @Param("photoId") photoId: string,
+    @Body() body: { shiftId?: string },
+  ) {
+    return this.shiftsService.assignLoosePhoto(
+      req.user,
+      photoId,
+      String(body?.shiftId || ""),
+    );
+  }
+
   // A site photo with a comment onto an ÄTA of the shift's order — the chosen
   // one, or a new ÄTA when ataId is empty (owner 09.12).
   @Post(":id/ata-photo")
