@@ -48,6 +48,7 @@ import {
   buildInvoicePdfHtmlPuppeteer,
   InvoicePdfData,
 } from "./templates/invoice-pdf.template";
+import { embedPdfFonts } from "../common/pdf/document-pdf";
 import { reserveOutgoingEmail } from "../mail/outgoing-mail-quota";
 
 type AuthUser = {
@@ -782,7 +783,7 @@ export class InvoicesService {
           plusgiro: footer.plusgiro,
         });
 
-    return buildInvoicePdfHtmlPuppeteer(data, logoDataUrl);
+    return embedPdfFonts(buildInvoicePdfHtmlPuppeteer(data, logoDataUrl));
   }
 
   async buildInvoicePdf(id: string, user: AuthUser): Promise<Buffer> {
@@ -792,6 +793,8 @@ export class InvoicesService {
     try {
       const page = await browser.newPage();
       await page.setContent(html, { waitUntil: "load" });
+      // The embedded Liberation Sans must be ready before printing.
+      await page.evaluate("document.fonts.ready.then(() => true)");
       const pdfBuffer = await page.pdf({
         format: "A4",
         printBackground: true,

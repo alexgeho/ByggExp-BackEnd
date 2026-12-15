@@ -11,7 +11,7 @@ exports[`SE PDF output is unchanged invoice — ROT, rounding, currency, QR 1`] 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: "Liberation Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: #1b1b1b;
@@ -28,55 +28,55 @@ body {
   overflow: hidden;
 }
 .invoice-page:last-child { page-break-after: auto; }
-.invoice-page__header { padding: 14mm 16mm 0; }
+.invoice-page__header { padding: 14mm 16mm 0; flex: none; }
 .invoice-page__body { flex: 1; padding: 0 16mm; display: flex; flex-direction: column; }
-.invoice-page__footer { padding: 0 16mm 8mm; }
+/* Fixed footer box: the totals band ends at its top edge, the footer text
+   starts 50.7px lower (as on the mock). */
+.invoice-page__footer { flex: none; height: 199px; padding: 50.7px 16mm 0; }
 
-/* ---- Header, measured off the invoice Geal sends today (Faktura 65):
-   logo on the left half; the right column holds "Faktura", the meta pairs
-   (indented) and the recipient, all on one left edge; "Sida" in the corner.
-   The detail row below uses the same two columns, so "Vår referens" lines up
-   under "Faktura". ---- */
-.invoice-header__top {
-  position: relative;
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-}
-.invoice-header__logo img { max-height: 120px; max-width: 290px; object-fit: contain; display: block; }
-.invoice-header__sida { position: absolute; top: -10px; right: 0; font-size: 12px; color: #333; }
-.invoice-header__title { font-size: 24px; font-weight: bold; margin: 12px 0 8px; }
+/* ---- Header. The top band is placed absolutely (positions in px from the
+   header top = 14mm below the page edge), so a wide logo or a long name never
+   pushes another column. The detail rows flow below it. ---- */
+.invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 45px; }
+.invoice-header__logo img { max-height: 45px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
+.invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
+.invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
 .invoice-header__meta {
+  position: absolute;
+  left: 504.5px;
+  right: 0;
+  top: 28.8px;
   display: grid;
-  grid-template-columns: minmax(82px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
+  grid-template-columns: 103.5px 1fr;
   font-size: 13px;
-  line-height: 1.3;
-  margin: 0 0 16px 138px;
+  line-height: 20.75px;
+  margin: 0;
 }
-.invoice-header__meta dt { margin: 0; }
+/* Kreditfakturadatum is wider than the column: the block starts further left. */
+.invoice-header__meta--wide { left: 491.5px; grid-template-columns: 116.5px 1fr; }
+.invoice-header--wide-meta .invoice-header__recipient { width: 240px; }
+.invoice-header__meta dt { margin: 0; white-space: nowrap; }
 .invoice-header__meta dd { margin: 0; white-space: nowrap; }
-.invoice-header__recipient { font-weight: normal; font-size: 13px; line-height: 1.3; }
 
-.invoice-header__details {
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-  margin: 80px 0 14px;
-}
+.invoice-header__details { display: grid; grid-template-columns: 465px 1fr; align-items: start; }
 .invoice-header__details dl {
   display: grid;
-  grid-template-columns: minmax(96px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
-  line-height: 1.3;
+  line-height: 20.75px;
   font-size: 13px;
   margin: 0;
   align-content: start;
 }
+.invoice-header__details dl:first-child { grid-template-columns: 83px 1fr; }
+.invoice-header__details dl:last-child { grid-template-columns: 112px 1fr; }
+.invoice-header__details dl.wide-labels:first-child { grid-template-columns: 104px 1fr; }
+.invoice-header__details dl.wide-labels:last-child { grid-template-columns: 128px 1fr; }
 .invoice-header__details dt { margin: 0; }
 .invoice-header__details dd { margin: 0; white-space: nowrap; }
+/* Our references: a name longer than the column runs on into the page margin
+   (up to 130px wide) before it wraps, so «Alexander Gerhard» stays on one line. */
+.invoice-header__details dl:last-child dd { white-space: normal; width: max-content; max-width: 130px; }
 
 /* ---- Line items: borderless, horizontal rules only ---- */
 .invoice-lines {
@@ -89,19 +89,17 @@ body {
 .invoice-lines thead th {
   text-align: left;
   font-weight: normal;
-  padding: 8px 10px 9px;
+  padding: 8px 10px 10px;
   border-top: 1px solid #d5dae1;
   border-bottom: 1px solid #d5dae1;
   font-size: 13px;
   vertical-align: bottom;
 }
 .invoice-lines tbody td {
-  padding: 14px 10px 0;
+  padding: 14px 10px 10.4px;
   font-size: 13px;
   vertical-align: top;
 }
-.invoice-lines__filler td { padding: 0; line-height: 0; border: none; }
-.invoice-lines__footer td { vertical-align: bottom; border: none; padding: 0; }
 .description { text-align: left; white-space: normal; word-break: break-word; }
 .nowrap, .quantity, .unit, .amount { white-space: nowrap; }
 .amount { font-variant-numeric: tabular-nums; }
@@ -109,7 +107,9 @@ body {
 .reverse-note { font-size: 13px; padding: 12px 10px 0; }
 
 /* ---- Summary band: note + rules + Exkl./Moms/Totalt/ATT BETALA ---- */
-.invoice-summary-cell { padding: 0; }
+/* Invoice: the band sits at the bottom of the page body, right above the
+   footer box, whatever the number of rows. */
+.invoice-summary-pin { margin-top: auto; }
 .invoice-summary { width: 100%; }
 .invoice-summary__note { font-size: 13px; padding: 0 10px 8px; line-height: 1.5; }
 .invoice-summary__totals {
@@ -122,15 +122,21 @@ body {
 .invoice-summary__totals .lbl { font-size: 13px; font-weight: bold; padding-bottom: 2px; }
 .invoice-summary__totals .val { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .invoice-summary__totals .att-lbl { text-align: right; }
-.invoice-summary__totals .att-val { text-align: right; font-size: 15px; font-weight: bold; }
+.invoice-summary__totals .att-val { text-align: right; font-size: 18px; font-weight: bold; }
 .invoice-summary__vat {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 175px 1fr;
   border-top: 1px solid #d5dae1;
   padding: 8px 10px 0;
   font-size: 13px;
+  line-height: 1.45;
   column-gap: 16px;
 }
+.invoice-summary__vat .bank { text-align: right; }
+.invoice-summary__vat .pay { white-space: nowrap; }
+.invoice-summary__vat .pay + .pay { margin-left: 3.6px; }
+/* No bank line: the VAT breakdown gets the whole width. */
+.invoice-summary__vat--full { grid-template-columns: 1fr; }
 .invoice-summary__vat .bank b { font-weight: bold; }
 /* Payment QR sits to the left of the totals band, bottom-aligned with it. */
 .invoice-summary__body { display: flex; align-items: flex-end; gap: 22px; }
@@ -142,13 +148,13 @@ body {
 /* ---- Footer ---- */
 .invoice-footer {
   width: 100%;
-  margin-top: 16px;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 192.5px 233px 143.5px 1fr;
   font-size: 12px;
   line-height: 1.5;
 }
+.invoice-footer > div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-footer > div:last-child { white-space: nowrap; }
 .invoice-footer b { display: block; }
 .invoice-footer .gap { display: block; margin-top: 6px; }
 </style>
@@ -158,30 +164,22 @@ body {
     <section class="invoice-page">
       <div class="invoice-page__header">
     <header class="invoice-header">
-      <!-- Top band: logo (left half) | title, meta, recipient (right column) -->
-      <div class="invoice-header__top">
-        <div class="invoice-header__logo"></div>
-        <div>
-          <div class="invoice-header__title">Faktura</div>
-          <dl class="invoice-header__meta">
-            <dt>Fakturadatum</dt><dd>2026-08-13</dd>
-            <dt>Fakturanr</dt><dd>39</dd>
-            
-            <dt>OCR</dt><dd>398</dd>
-          </dl>
-          <div class="invoice-header__recipient">
-            Svensson Fastigheter AB<br>
-            Kungsportsavenyen 21<br>
-            411 36 Göteborg
-          </div>
-        </div>
-        <div class="invoice-header__sida">Sida 1(1)</div>
+      <div class="invoice-header__logo"></div>
+      <div class="invoice-header__sida">Sida 1(1)</div>
+      <div class="invoice-header__title">Faktura</div>
+      <div class="invoice-header__recipient">
+        Svensson Fastigheter AB<br>
+        Kungsportsavenyen 21<br>
+        411 36 Göteborg
       </div>
-      <!-- Detail row: customer refs | our refs, top-aligned -->
+      <dl class="invoice-header__meta">
+        <dt>Fakturadatum</dt><dd>2026-08-13</dd>
+        <dt>Fakturanr</dt><dd>39</dd>
+        
+        <dt>OCR</dt><dd>398</dd>
+      </dl>
       <div class="invoice-header__details">
-        <dl>
-          <!-- As on the invoices Geal sends today: customer no, their order no,
-               and the customer's VAT number (Maria, 2026-09-23). -->
+        <dl class="wide-labels">
           <dt>Kundnr</dt><dd>1001</dd>
           <dt>Er referens</dt><dd>Kalle</dd>
           <dt>Ert ordernr</dt><dd>PO-77</dd>
@@ -197,7 +195,7 @@ body {
     </header>
   </div>
       <div class="invoice-page__body">
-    <table class="invoice-lines" style="height:580px;">
+    <table class="invoice-lines">
       <colgroup>
         <col style="width: 9%;" />
         <col style="width: 39%;" />
@@ -250,13 +248,9 @@ body {
           <td class="description" colspan="5">Tillkommande arbeten</td>
         </tr>
       
-        <tr class="invoice-lines__filler" style="height:231px;"><td colspan="6"></td></tr>
       </tbody>
-      
-    <tfoot class="invoice-lines__footer">
-      <tr>
-        <td colspan="6" class="invoice-summary-cell">
-          <div class="invoice-summary">
+    </table>
+  <div class="invoice-summary-pin"><div class="invoice-summary">
             <div class="invoice-summary__note" style="font-style: italic;">ROT-avdrag: personnr 19800101-1234, fastighet Bromma 1:23</div>
             <div class="invoice-summary__body">
               <div class="invoice-summary__qr"><img src="data:image/png;base64,QR" alt="" /><span>Skanna för att betala</span></div>
@@ -280,18 +274,12 @@ body {
                   </div>
                 </div>
                 <div class="invoice-summary__vat">
-                  <span>Moms 25% 1 546,88 (6 187,50)&nbsp;&nbsp;Moms 12% 399,98 (3 333,15)&nbsp;&nbsp;Moms 6% 5,94 (99,00)</span>
-                  <span class="bank"><b>IBAN</b> SE45 5000 0000 0583 9825 7466&nbsp;&nbsp;<b>BIC</b> ESSESESS</span>
+                  <span><span class="nowrap">Moms 25% 1 546,88</span> <span class="nowrap">(6 187,50)</span><br><span class="nowrap">Moms 12% 399,98</span> <span class="nowrap">(3 333,15)</span><br><span class="nowrap">Moms 6% 5,94</span> <span class="nowrap">(99,00)</span></span>
+                  <span class="bank"><span class="pay"><b>IBAN</b> SE45 5000 0000 0583 9825 7466</span> <span class="pay"><b>BIC</b> ESSESESS</span></span>
                 </div>
               </div>
             </div>
-          </div>
-        </td>
-      </tr>
-    </tfoot>
-  
-    </table>
-  </div>
+          </div></div></div>
       <div class="invoice-page__footer">
     <div class="invoice-footer">
       <div>
@@ -330,7 +318,7 @@ exports[`SE PDF output is unchanged invoice — credit note, plusgiro, many rows
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: "Liberation Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: #1b1b1b;
@@ -347,55 +335,55 @@ body {
   overflow: hidden;
 }
 .invoice-page:last-child { page-break-after: auto; }
-.invoice-page__header { padding: 14mm 16mm 0; }
+.invoice-page__header { padding: 14mm 16mm 0; flex: none; }
 .invoice-page__body { flex: 1; padding: 0 16mm; display: flex; flex-direction: column; }
-.invoice-page__footer { padding: 0 16mm 8mm; }
+/* Fixed footer box: the totals band ends at its top edge, the footer text
+   starts 50.7px lower (as on the mock). */
+.invoice-page__footer { flex: none; height: 199px; padding: 50.7px 16mm 0; }
 
-/* ---- Header, measured off the invoice Geal sends today (Faktura 65):
-   logo on the left half; the right column holds "Faktura", the meta pairs
-   (indented) and the recipient, all on one left edge; "Sida" in the corner.
-   The detail row below uses the same two columns, so "Vår referens" lines up
-   under "Faktura". ---- */
-.invoice-header__top {
-  position: relative;
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-}
-.invoice-header__logo img { max-height: 120px; max-width: 290px; object-fit: contain; display: block; }
-.invoice-header__sida { position: absolute; top: -10px; right: 0; font-size: 12px; color: #333; }
-.invoice-header__title { font-size: 24px; font-weight: bold; margin: 12px 0 8px; }
+/* ---- Header. The top band is placed absolutely (positions in px from the
+   header top = 14mm below the page edge), so a wide logo or a long name never
+   pushes another column. The detail rows flow below it. ---- */
+.invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 45px; }
+.invoice-header__logo img { max-height: 45px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
+.invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
+.invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
 .invoice-header__meta {
+  position: absolute;
+  left: 504.5px;
+  right: 0;
+  top: 28.8px;
   display: grid;
-  grid-template-columns: minmax(82px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
+  grid-template-columns: 103.5px 1fr;
   font-size: 13px;
-  line-height: 1.3;
-  margin: 0 0 16px 138px;
+  line-height: 20.75px;
+  margin: 0;
 }
-.invoice-header__meta dt { margin: 0; }
+/* Kreditfakturadatum is wider than the column: the block starts further left. */
+.invoice-header__meta--wide { left: 491.5px; grid-template-columns: 116.5px 1fr; }
+.invoice-header--wide-meta .invoice-header__recipient { width: 240px; }
+.invoice-header__meta dt { margin: 0; white-space: nowrap; }
 .invoice-header__meta dd { margin: 0; white-space: nowrap; }
-.invoice-header__recipient { font-weight: normal; font-size: 13px; line-height: 1.3; }
 
-.invoice-header__details {
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-  margin: 80px 0 14px;
-}
+.invoice-header__details { display: grid; grid-template-columns: 465px 1fr; align-items: start; }
 .invoice-header__details dl {
   display: grid;
-  grid-template-columns: minmax(96px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
-  line-height: 1.3;
+  line-height: 20.75px;
   font-size: 13px;
   margin: 0;
   align-content: start;
 }
+.invoice-header__details dl:first-child { grid-template-columns: 83px 1fr; }
+.invoice-header__details dl:last-child { grid-template-columns: 112px 1fr; }
+.invoice-header__details dl.wide-labels:first-child { grid-template-columns: 104px 1fr; }
+.invoice-header__details dl.wide-labels:last-child { grid-template-columns: 128px 1fr; }
 .invoice-header__details dt { margin: 0; }
 .invoice-header__details dd { margin: 0; white-space: nowrap; }
+/* Our references: a name longer than the column runs on into the page margin
+   (up to 130px wide) before it wraps, so «Alexander Gerhard» stays on one line. */
+.invoice-header__details dl:last-child dd { white-space: normal; width: max-content; max-width: 130px; }
 
 /* ---- Line items: borderless, horizontal rules only ---- */
 .invoice-lines {
@@ -408,19 +396,17 @@ body {
 .invoice-lines thead th {
   text-align: left;
   font-weight: normal;
-  padding: 8px 10px 9px;
+  padding: 8px 10px 10px;
   border-top: 1px solid #d5dae1;
   border-bottom: 1px solid #d5dae1;
   font-size: 13px;
   vertical-align: bottom;
 }
 .invoice-lines tbody td {
-  padding: 14px 10px 0;
+  padding: 14px 10px 10.4px;
   font-size: 13px;
   vertical-align: top;
 }
-.invoice-lines__filler td { padding: 0; line-height: 0; border: none; }
-.invoice-lines__footer td { vertical-align: bottom; border: none; padding: 0; }
 .description { text-align: left; white-space: normal; word-break: break-word; }
 .nowrap, .quantity, .unit, .amount { white-space: nowrap; }
 .amount { font-variant-numeric: tabular-nums; }
@@ -428,7 +414,9 @@ body {
 .reverse-note { font-size: 13px; padding: 12px 10px 0; }
 
 /* ---- Summary band: note + rules + Exkl./Moms/Totalt/ATT BETALA ---- */
-.invoice-summary-cell { padding: 0; }
+/* Invoice: the band sits at the bottom of the page body, right above the
+   footer box, whatever the number of rows. */
+.invoice-summary-pin { margin-top: auto; }
 .invoice-summary { width: 100%; }
 .invoice-summary__note { font-size: 13px; padding: 0 10px 8px; line-height: 1.5; }
 .invoice-summary__totals {
@@ -441,15 +429,21 @@ body {
 .invoice-summary__totals .lbl { font-size: 13px; font-weight: bold; padding-bottom: 2px; }
 .invoice-summary__totals .val { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .invoice-summary__totals .att-lbl { text-align: right; }
-.invoice-summary__totals .att-val { text-align: right; font-size: 15px; font-weight: bold; }
+.invoice-summary__totals .att-val { text-align: right; font-size: 18px; font-weight: bold; }
 .invoice-summary__vat {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 175px 1fr;
   border-top: 1px solid #d5dae1;
   padding: 8px 10px 0;
   font-size: 13px;
+  line-height: 1.45;
   column-gap: 16px;
 }
+.invoice-summary__vat .bank { text-align: right; }
+.invoice-summary__vat .pay { white-space: nowrap; }
+.invoice-summary__vat .pay + .pay { margin-left: 3.6px; }
+/* No bank line: the VAT breakdown gets the whole width. */
+.invoice-summary__vat--full { grid-template-columns: 1fr; }
 .invoice-summary__vat .bank b { font-weight: bold; }
 /* Payment QR sits to the left of the totals band, bottom-aligned with it. */
 .invoice-summary__body { display: flex; align-items: flex-end; gap: 22px; }
@@ -461,13 +455,13 @@ body {
 /* ---- Footer ---- */
 .invoice-footer {
   width: 100%;
-  margin-top: 16px;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 192.5px 233px 143.5px 1fr;
   font-size: 12px;
   line-height: 1.5;
 }
+.invoice-footer > div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-footer > div:last-child { white-space: nowrap; }
 .invoice-footer b { display: block; }
 .invoice-footer .gap { display: block; margin-top: 6px; }
 </style>
@@ -476,31 +470,23 @@ body {
   <main class="invoice-document">
     <section class="invoice-page">
       <div class="invoice-page__header">
-    <header class="invoice-header">
-      <!-- Top band: logo (left half) | title, meta, recipient (right column) -->
-      <div class="invoice-header__top">
-        <div class="invoice-header__logo"></div>
-        <div>
-          <div class="invoice-header__title">Kreditfaktura</div>
-          <dl class="invoice-header__meta">
-            <dt>Kreditfakturadatum</dt><dd>2026-08-13</dd>
-            <dt>Fakturanr</dt><dd>39</dd>
-            <dt>Avser faktura</dt><dd>12</dd>
-            <dt>OCR</dt><dd>398</dd>
-          </dl>
-          <div class="invoice-header__recipient">
-            Svensson Fastigheter AB<br>
-            Kungsportsavenyen 21<br>
-            411 36 Göteborg
-          </div>
-        </div>
-        <div class="invoice-header__sida">Sida 1(3)</div>
+    <header class="invoice-header invoice-header--wide-meta">
+      <div class="invoice-header__logo"></div>
+      <div class="invoice-header__sida">Sida 1(3)</div>
+      <div class="invoice-header__title">Kreditfaktura</div>
+      <div class="invoice-header__recipient">
+        Svensson Fastigheter AB<br>
+        Kungsportsavenyen 21<br>
+        411 36 Göteborg
       </div>
-      <!-- Detail row: customer refs | our refs, top-aligned -->
+      <dl class="invoice-header__meta invoice-header__meta--wide">
+        <dt>Kreditfakturadatum</dt><dd>2026-08-13</dd>
+        <dt>Fakturanr</dt><dd>39</dd>
+        <dt>Avser faktura</dt><dd>12</dd>
+        <dt>OCR</dt><dd>398</dd>
+      </dl>
       <div class="invoice-header__details">
-        <dl>
-          <!-- As on the invoices Geal sends today: customer no, their order no,
-               and the customer's VAT number (Maria, 2026-09-23). -->
+        <dl class="wide-labels">
           <dt>Kundnr</dt><dd>1001</dd>
           <dt>Er referens</dt><dd>Kalle</dd>
           <dt>Ert ordernr</dt><dd>PO-77</dd>
@@ -516,7 +502,7 @@ body {
     </header>
   </div>
       <div class="invoice-page__body">
-    <table class="invoice-lines" style="height:580px;">
+    <table class="invoice-lines">
       <colgroup>
         <col style="width: 9%;" />
         <col style="width: 39%;" />
@@ -654,9 +640,7 @@ body {
           <td class="r nowrap amount">1 000,00</td>
         </tr>
       
-        <tr class="invoice-lines__filler" style="height:9px;"><td colspan="6"></td></tr>
       </tbody>
-      
     </table>
   </div>
       <div class="invoice-page__footer">
@@ -684,31 +668,23 @@ body {
   
     <section class="invoice-page">
       <div class="invoice-page__header">
-    <header class="invoice-header">
-      <!-- Top band: logo (left half) | title, meta, recipient (right column) -->
-      <div class="invoice-header__top">
-        <div class="invoice-header__logo"></div>
-        <div>
-          <div class="invoice-header__title">Kreditfaktura</div>
-          <dl class="invoice-header__meta">
-            <dt>Kreditfakturadatum</dt><dd>2026-08-13</dd>
-            <dt>Fakturanr</dt><dd>39</dd>
-            <dt>Avser faktura</dt><dd>12</dd>
-            <dt>OCR</dt><dd>398</dd>
-          </dl>
-          <div class="invoice-header__recipient">
-            Svensson Fastigheter AB<br>
-            Kungsportsavenyen 21<br>
-            411 36 Göteborg
-          </div>
-        </div>
-        <div class="invoice-header__sida">Sida 2(3)</div>
+    <header class="invoice-header invoice-header--wide-meta">
+      <div class="invoice-header__logo"></div>
+      <div class="invoice-header__sida">Sida 2(3)</div>
+      <div class="invoice-header__title">Kreditfaktura</div>
+      <div class="invoice-header__recipient">
+        Svensson Fastigheter AB<br>
+        Kungsportsavenyen 21<br>
+        411 36 Göteborg
       </div>
-      <!-- Detail row: customer refs | our refs, top-aligned -->
+      <dl class="invoice-header__meta invoice-header__meta--wide">
+        <dt>Kreditfakturadatum</dt><dd>2026-08-13</dd>
+        <dt>Fakturanr</dt><dd>39</dd>
+        <dt>Avser faktura</dt><dd>12</dd>
+        <dt>OCR</dt><dd>398</dd>
+      </dl>
       <div class="invoice-header__details">
-        <dl>
-          <!-- As on the invoices Geal sends today: customer no, their order no,
-               and the customer's VAT number (Maria, 2026-09-23). -->
+        <dl class="wide-labels">
           <dt>Kundnr</dt><dd>1001</dd>
           <dt>Er referens</dt><dd>Kalle</dd>
           <dt>Ert ordernr</dt><dd>PO-77</dd>
@@ -724,7 +700,7 @@ body {
     </header>
   </div>
       <div class="invoice-page__body">
-    <table class="invoice-lines" style="height:580px;">
+    <table class="invoice-lines">
       <colgroup>
         <col style="width: 9%;" />
         <col style="width: 39%;" />
@@ -862,9 +838,7 @@ body {
           <td class="r nowrap amount">1 000,00</td>
         </tr>
       
-        <tr class="invoice-lines__filler" style="height:9px;"><td colspan="6"></td></tr>
       </tbody>
-      
     </table>
   </div>
       <div class="invoice-page__footer">
@@ -892,31 +866,23 @@ body {
   
     <section class="invoice-page">
       <div class="invoice-page__header">
-    <header class="invoice-header">
-      <!-- Top band: logo (left half) | title, meta, recipient (right column) -->
-      <div class="invoice-header__top">
-        <div class="invoice-header__logo"></div>
-        <div>
-          <div class="invoice-header__title">Kreditfaktura</div>
-          <dl class="invoice-header__meta">
-            <dt>Kreditfakturadatum</dt><dd>2026-08-13</dd>
-            <dt>Fakturanr</dt><dd>39</dd>
-            <dt>Avser faktura</dt><dd>12</dd>
-            <dt>OCR</dt><dd>398</dd>
-          </dl>
-          <div class="invoice-header__recipient">
-            Svensson Fastigheter AB<br>
-            Kungsportsavenyen 21<br>
-            411 36 Göteborg
-          </div>
-        </div>
-        <div class="invoice-header__sida">Sida 3(3)</div>
+    <header class="invoice-header invoice-header--wide-meta">
+      <div class="invoice-header__logo"></div>
+      <div class="invoice-header__sida">Sida 3(3)</div>
+      <div class="invoice-header__title">Kreditfaktura</div>
+      <div class="invoice-header__recipient">
+        Svensson Fastigheter AB<br>
+        Kungsportsavenyen 21<br>
+        411 36 Göteborg
       </div>
-      <!-- Detail row: customer refs | our refs, top-aligned -->
+      <dl class="invoice-header__meta invoice-header__meta--wide">
+        <dt>Kreditfakturadatum</dt><dd>2026-08-13</dd>
+        <dt>Fakturanr</dt><dd>39</dd>
+        <dt>Avser faktura</dt><dd>12</dd>
+        <dt>OCR</dt><dd>398</dd>
+      </dl>
       <div class="invoice-header__details">
-        <dl>
-          <!-- As on the invoices Geal sends today: customer no, their order no,
-               and the customer's VAT number (Maria, 2026-09-23). -->
+        <dl class="wide-labels">
           <dt>Kundnr</dt><dd>1001</dd>
           <dt>Er referens</dt><dd>Kalle</dd>
           <dt>Ert ordernr</dt><dd>PO-77</dd>
@@ -932,7 +898,7 @@ body {
     </header>
   </div>
       <div class="invoice-page__body">
-    <table class="invoice-lines" style="height:580px;">
+    <table class="invoice-lines">
       <colgroup>
         <col style="width: 9%;" />
         <col style="width: 39%;" />
@@ -989,13 +955,9 @@ body {
           <td class="r nowrap amount">1 000,00</td>
         </tr>
       
-        <tr class="invoice-lines__filler" style="height:302px;"><td colspan="6"></td></tr>
       </tbody>
-      
-    <tfoot class="invoice-lines__footer">
-      <tr>
-        <td colspan="6" class="invoice-summary-cell">
-          <div class="invoice-summary">
+    </table>
+  <div class="invoice-summary-pin"><div class="invoice-summary">
             
             <div class="invoice-summary__body">
               
@@ -1018,19 +980,13 @@ body {
                     <div class="val att-val">SEK 37 500,00</div>
                   </div>
                 </div>
-                <div class="invoice-summary__vat">
-                  <span>Moms 25% 7 500,00 (30 000,00)</span>
+                <div class="invoice-summary__vat invoice-summary__vat--full">
+                  <span><span class="nowrap">Moms 25% 7 500,00</span> <span class="nowrap">(30 000,00)</span></span>
                   <span></span>
                 </div>
               </div>
             </div>
-          </div>
-        </td>
-      </tr>
-    </tfoot>
-  
-    </table>
-  </div>
+          </div></div></div>
       <div class="invoice-page__footer">
     <div class="invoice-footer">
       <div>
@@ -1069,7 +1025,7 @@ exports[`SE PDF output is unchanged invoice — reverse VAT 1`] = `
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: "Liberation Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: #1b1b1b;
@@ -1086,55 +1042,55 @@ body {
   overflow: hidden;
 }
 .invoice-page:last-child { page-break-after: auto; }
-.invoice-page__header { padding: 14mm 16mm 0; }
+.invoice-page__header { padding: 14mm 16mm 0; flex: none; }
 .invoice-page__body { flex: 1; padding: 0 16mm; display: flex; flex-direction: column; }
-.invoice-page__footer { padding: 0 16mm 8mm; }
+/* Fixed footer box: the totals band ends at its top edge, the footer text
+   starts 50.7px lower (as on the mock). */
+.invoice-page__footer { flex: none; height: 199px; padding: 50.7px 16mm 0; }
 
-/* ---- Header, measured off the invoice Geal sends today (Faktura 65):
-   logo on the left half; the right column holds "Faktura", the meta pairs
-   (indented) and the recipient, all on one left edge; "Sida" in the corner.
-   The detail row below uses the same two columns, so "Vår referens" lines up
-   under "Faktura". ---- */
-.invoice-header__top {
-  position: relative;
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-}
-.invoice-header__logo img { max-height: 120px; max-width: 290px; object-fit: contain; display: block; }
-.invoice-header__sida { position: absolute; top: -10px; right: 0; font-size: 12px; color: #333; }
-.invoice-header__title { font-size: 24px; font-weight: bold; margin: 12px 0 8px; }
+/* ---- Header. The top band is placed absolutely (positions in px from the
+   header top = 14mm below the page edge), so a wide logo or a long name never
+   pushes another column. The detail rows flow below it. ---- */
+.invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 45px; }
+.invoice-header__logo img { max-height: 45px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
+.invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
+.invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
 .invoice-header__meta {
+  position: absolute;
+  left: 504.5px;
+  right: 0;
+  top: 28.8px;
   display: grid;
-  grid-template-columns: minmax(82px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
+  grid-template-columns: 103.5px 1fr;
   font-size: 13px;
-  line-height: 1.3;
-  margin: 0 0 16px 138px;
+  line-height: 20.75px;
+  margin: 0;
 }
-.invoice-header__meta dt { margin: 0; }
+/* Kreditfakturadatum is wider than the column: the block starts further left. */
+.invoice-header__meta--wide { left: 491.5px; grid-template-columns: 116.5px 1fr; }
+.invoice-header--wide-meta .invoice-header__recipient { width: 240px; }
+.invoice-header__meta dt { margin: 0; white-space: nowrap; }
 .invoice-header__meta dd { margin: 0; white-space: nowrap; }
-.invoice-header__recipient { font-weight: normal; font-size: 13px; line-height: 1.3; }
 
-.invoice-header__details {
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-  margin: 80px 0 14px;
-}
+.invoice-header__details { display: grid; grid-template-columns: 465px 1fr; align-items: start; }
 .invoice-header__details dl {
   display: grid;
-  grid-template-columns: minmax(96px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
-  line-height: 1.3;
+  line-height: 20.75px;
   font-size: 13px;
   margin: 0;
   align-content: start;
 }
+.invoice-header__details dl:first-child { grid-template-columns: 83px 1fr; }
+.invoice-header__details dl:last-child { grid-template-columns: 112px 1fr; }
+.invoice-header__details dl.wide-labels:first-child { grid-template-columns: 104px 1fr; }
+.invoice-header__details dl.wide-labels:last-child { grid-template-columns: 128px 1fr; }
 .invoice-header__details dt { margin: 0; }
 .invoice-header__details dd { margin: 0; white-space: nowrap; }
+/* Our references: a name longer than the column runs on into the page margin
+   (up to 130px wide) before it wraps, so «Alexander Gerhard» stays on one line. */
+.invoice-header__details dl:last-child dd { white-space: normal; width: max-content; max-width: 130px; }
 
 /* ---- Line items: borderless, horizontal rules only ---- */
 .invoice-lines {
@@ -1147,19 +1103,17 @@ body {
 .invoice-lines thead th {
   text-align: left;
   font-weight: normal;
-  padding: 8px 10px 9px;
+  padding: 8px 10px 10px;
   border-top: 1px solid #d5dae1;
   border-bottom: 1px solid #d5dae1;
   font-size: 13px;
   vertical-align: bottom;
 }
 .invoice-lines tbody td {
-  padding: 14px 10px 0;
+  padding: 14px 10px 10.4px;
   font-size: 13px;
   vertical-align: top;
 }
-.invoice-lines__filler td { padding: 0; line-height: 0; border: none; }
-.invoice-lines__footer td { vertical-align: bottom; border: none; padding: 0; }
 .description { text-align: left; white-space: normal; word-break: break-word; }
 .nowrap, .quantity, .unit, .amount { white-space: nowrap; }
 .amount { font-variant-numeric: tabular-nums; }
@@ -1167,7 +1121,9 @@ body {
 .reverse-note { font-size: 13px; padding: 12px 10px 0; }
 
 /* ---- Summary band: note + rules + Exkl./Moms/Totalt/ATT BETALA ---- */
-.invoice-summary-cell { padding: 0; }
+/* Invoice: the band sits at the bottom of the page body, right above the
+   footer box, whatever the number of rows. */
+.invoice-summary-pin { margin-top: auto; }
 .invoice-summary { width: 100%; }
 .invoice-summary__note { font-size: 13px; padding: 0 10px 8px; line-height: 1.5; }
 .invoice-summary__totals {
@@ -1180,15 +1136,21 @@ body {
 .invoice-summary__totals .lbl { font-size: 13px; font-weight: bold; padding-bottom: 2px; }
 .invoice-summary__totals .val { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .invoice-summary__totals .att-lbl { text-align: right; }
-.invoice-summary__totals .att-val { text-align: right; font-size: 15px; font-weight: bold; }
+.invoice-summary__totals .att-val { text-align: right; font-size: 18px; font-weight: bold; }
 .invoice-summary__vat {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 175px 1fr;
   border-top: 1px solid #d5dae1;
   padding: 8px 10px 0;
   font-size: 13px;
+  line-height: 1.45;
   column-gap: 16px;
 }
+.invoice-summary__vat .bank { text-align: right; }
+.invoice-summary__vat .pay { white-space: nowrap; }
+.invoice-summary__vat .pay + .pay { margin-left: 3.6px; }
+/* No bank line: the VAT breakdown gets the whole width. */
+.invoice-summary__vat--full { grid-template-columns: 1fr; }
 .invoice-summary__vat .bank b { font-weight: bold; }
 /* Payment QR sits to the left of the totals band, bottom-aligned with it. */
 .invoice-summary__body { display: flex; align-items: flex-end; gap: 22px; }
@@ -1200,13 +1162,13 @@ body {
 /* ---- Footer ---- */
 .invoice-footer {
   width: 100%;
-  margin-top: 16px;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 192.5px 233px 143.5px 1fr;
   font-size: 12px;
   line-height: 1.5;
 }
+.invoice-footer > div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-footer > div:last-child { white-space: nowrap; }
 .invoice-footer b { display: block; }
 .invoice-footer .gap { display: block; margin-top: 6px; }
 </style>
@@ -1216,30 +1178,22 @@ body {
     <section class="invoice-page">
       <div class="invoice-page__header">
     <header class="invoice-header">
-      <!-- Top band: logo (left half) | title, meta, recipient (right column) -->
-      <div class="invoice-header__top">
-        <div class="invoice-header__logo"></div>
-        <div>
-          <div class="invoice-header__title">Faktura</div>
-          <dl class="invoice-header__meta">
-            <dt>Fakturadatum</dt><dd>2026-08-13</dd>
-            <dt>Fakturanr</dt><dd>39</dd>
-            
-            <dt>OCR</dt><dd>398</dd>
-          </dl>
-          <div class="invoice-header__recipient">
-            Svensson Fastigheter AB<br>
-            Kungsportsavenyen 21<br>
-            411 36 Göteborg
-          </div>
-        </div>
-        <div class="invoice-header__sida">Sida 1(1)</div>
+      <div class="invoice-header__logo"></div>
+      <div class="invoice-header__sida">Sida 1(1)</div>
+      <div class="invoice-header__title">Faktura</div>
+      <div class="invoice-header__recipient">
+        Svensson Fastigheter AB<br>
+        Kungsportsavenyen 21<br>
+        411 36 Göteborg
       </div>
-      <!-- Detail row: customer refs | our refs, top-aligned -->
+      <dl class="invoice-header__meta">
+        <dt>Fakturadatum</dt><dd>2026-08-13</dd>
+        <dt>Fakturanr</dt><dd>39</dd>
+        
+        <dt>OCR</dt><dd>398</dd>
+      </dl>
       <div class="invoice-header__details">
-        <dl>
-          <!-- As on the invoices Geal sends today: customer no, their order no,
-               and the customer's VAT number (Maria, 2026-09-23). -->
+        <dl class="wide-labels">
           <dt>Kundnr</dt><dd>1001</dd>
           <dt>Er referens</dt><dd>Kalle</dd>
           <dt>Ert ordernr</dt><dd>PO-77</dd>
@@ -1255,7 +1209,7 @@ body {
     </header>
   </div>
       <div class="invoice-page__body">
-    <table class="invoice-lines" style="height:580px;">
+    <table class="invoice-lines">
       <colgroup>
         <col style="width: 9%;" />
         <col style="width: 39%;" />
@@ -1308,13 +1262,9 @@ body {
           <td class="description" colspan="5">Tillkommande arbeten</td>
         </tr>
       
-        <tr class="invoice-lines__filler" style="height:244px;"><td colspan="6"></td></tr>
       </tbody>
-      
-    <tfoot class="invoice-lines__footer">
-      <tr>
-        <td colspan="6" class="invoice-summary-cell">
-          <div class="invoice-summary">
+    </table>
+  <div class="invoice-summary-pin"><div class="invoice-summary">
             <div class="invoice-summary__note" style="font-style: italic;">Omvänd skattskyldighet för byggtjänster gäller</div>
             <div class="invoice-summary__body">
               
@@ -1339,17 +1289,11 @@ body {
                 </div>
                 <div class="invoice-summary__vat">
                   <span>Omvänd skattskyldighet</span>
-                  <span class="bank"><b>IBAN</b> SE45 5000 0000 0583 9825 7466&nbsp;&nbsp;<b>BIC</b> ESSESESS</span>
+                  <span class="bank"><span class="pay"><b>IBAN</b> SE45 5000 0000 0583 9825 7466</span> <span class="pay"><b>BIC</b> ESSESESS</span></span>
                 </div>
               </div>
             </div>
-          </div>
-        </td>
-      </tr>
-    </tfoot>
-  
-    </table>
-  </div>
+          </div></div></div>
       <div class="invoice-page__footer">
     <div class="invoice-footer">
       <div>
@@ -1388,7 +1332,7 @@ exports[`SE PDF output is unchanged invoice — standard 1`] = `
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: "Liberation Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: #1b1b1b;
@@ -1405,55 +1349,55 @@ body {
   overflow: hidden;
 }
 .invoice-page:last-child { page-break-after: auto; }
-.invoice-page__header { padding: 14mm 16mm 0; }
+.invoice-page__header { padding: 14mm 16mm 0; flex: none; }
 .invoice-page__body { flex: 1; padding: 0 16mm; display: flex; flex-direction: column; }
-.invoice-page__footer { padding: 0 16mm 8mm; }
+/* Fixed footer box: the totals band ends at its top edge, the footer text
+   starts 50.7px lower (as on the mock). */
+.invoice-page__footer { flex: none; height: 199px; padding: 50.7px 16mm 0; }
 
-/* ---- Header, measured off the invoice Geal sends today (Faktura 65):
-   logo on the left half; the right column holds "Faktura", the meta pairs
-   (indented) and the recipient, all on one left edge; "Sida" in the corner.
-   The detail row below uses the same two columns, so "Vår referens" lines up
-   under "Faktura". ---- */
-.invoice-header__top {
-  position: relative;
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-}
-.invoice-header__logo img { max-height: 120px; max-width: 290px; object-fit: contain; display: block; }
-.invoice-header__sida { position: absolute; top: -10px; right: 0; font-size: 12px; color: #333; }
-.invoice-header__title { font-size: 24px; font-weight: bold; margin: 12px 0 8px; }
+/* ---- Header. The top band is placed absolutely (positions in px from the
+   header top = 14mm below the page edge), so a wide logo or a long name never
+   pushes another column. The detail rows flow below it. ---- */
+.invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 45px; }
+.invoice-header__logo img { max-height: 45px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
+.invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
+.invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
 .invoice-header__meta {
+  position: absolute;
+  left: 504.5px;
+  right: 0;
+  top: 28.8px;
   display: grid;
-  grid-template-columns: minmax(82px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
+  grid-template-columns: 103.5px 1fr;
   font-size: 13px;
-  line-height: 1.3;
-  margin: 0 0 16px 138px;
+  line-height: 20.75px;
+  margin: 0;
 }
-.invoice-header__meta dt { margin: 0; }
+/* Kreditfakturadatum is wider than the column: the block starts further left. */
+.invoice-header__meta--wide { left: 491.5px; grid-template-columns: 116.5px 1fr; }
+.invoice-header--wide-meta .invoice-header__recipient { width: 240px; }
+.invoice-header__meta dt { margin: 0; white-space: nowrap; }
 .invoice-header__meta dd { margin: 0; white-space: nowrap; }
-.invoice-header__recipient { font-weight: normal; font-size: 13px; line-height: 1.3; }
 
-.invoice-header__details {
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-  margin: 80px 0 14px;
-}
+.invoice-header__details { display: grid; grid-template-columns: 465px 1fr; align-items: start; }
 .invoice-header__details dl {
   display: grid;
-  grid-template-columns: minmax(96px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
-  line-height: 1.3;
+  line-height: 20.75px;
   font-size: 13px;
   margin: 0;
   align-content: start;
 }
+.invoice-header__details dl:first-child { grid-template-columns: 83px 1fr; }
+.invoice-header__details dl:last-child { grid-template-columns: 112px 1fr; }
+.invoice-header__details dl.wide-labels:first-child { grid-template-columns: 104px 1fr; }
+.invoice-header__details dl.wide-labels:last-child { grid-template-columns: 128px 1fr; }
 .invoice-header__details dt { margin: 0; }
 .invoice-header__details dd { margin: 0; white-space: nowrap; }
+/* Our references: a name longer than the column runs on into the page margin
+   (up to 130px wide) before it wraps, so «Alexander Gerhard» stays on one line. */
+.invoice-header__details dl:last-child dd { white-space: normal; width: max-content; max-width: 130px; }
 
 /* ---- Line items: borderless, horizontal rules only ---- */
 .invoice-lines {
@@ -1466,19 +1410,17 @@ body {
 .invoice-lines thead th {
   text-align: left;
   font-weight: normal;
-  padding: 8px 10px 9px;
+  padding: 8px 10px 10px;
   border-top: 1px solid #d5dae1;
   border-bottom: 1px solid #d5dae1;
   font-size: 13px;
   vertical-align: bottom;
 }
 .invoice-lines tbody td {
-  padding: 14px 10px 0;
+  padding: 14px 10px 10.4px;
   font-size: 13px;
   vertical-align: top;
 }
-.invoice-lines__filler td { padding: 0; line-height: 0; border: none; }
-.invoice-lines__footer td { vertical-align: bottom; border: none; padding: 0; }
 .description { text-align: left; white-space: normal; word-break: break-word; }
 .nowrap, .quantity, .unit, .amount { white-space: nowrap; }
 .amount { font-variant-numeric: tabular-nums; }
@@ -1486,7 +1428,9 @@ body {
 .reverse-note { font-size: 13px; padding: 12px 10px 0; }
 
 /* ---- Summary band: note + rules + Exkl./Moms/Totalt/ATT BETALA ---- */
-.invoice-summary-cell { padding: 0; }
+/* Invoice: the band sits at the bottom of the page body, right above the
+   footer box, whatever the number of rows. */
+.invoice-summary-pin { margin-top: auto; }
 .invoice-summary { width: 100%; }
 .invoice-summary__note { font-size: 13px; padding: 0 10px 8px; line-height: 1.5; }
 .invoice-summary__totals {
@@ -1499,15 +1443,21 @@ body {
 .invoice-summary__totals .lbl { font-size: 13px; font-weight: bold; padding-bottom: 2px; }
 .invoice-summary__totals .val { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .invoice-summary__totals .att-lbl { text-align: right; }
-.invoice-summary__totals .att-val { text-align: right; font-size: 15px; font-weight: bold; }
+.invoice-summary__totals .att-val { text-align: right; font-size: 18px; font-weight: bold; }
 .invoice-summary__vat {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 175px 1fr;
   border-top: 1px solid #d5dae1;
   padding: 8px 10px 0;
   font-size: 13px;
+  line-height: 1.45;
   column-gap: 16px;
 }
+.invoice-summary__vat .bank { text-align: right; }
+.invoice-summary__vat .pay { white-space: nowrap; }
+.invoice-summary__vat .pay + .pay { margin-left: 3.6px; }
+/* No bank line: the VAT breakdown gets the whole width. */
+.invoice-summary__vat--full { grid-template-columns: 1fr; }
 .invoice-summary__vat .bank b { font-weight: bold; }
 /* Payment QR sits to the left of the totals band, bottom-aligned with it. */
 .invoice-summary__body { display: flex; align-items: flex-end; gap: 22px; }
@@ -1519,13 +1469,13 @@ body {
 /* ---- Footer ---- */
 .invoice-footer {
   width: 100%;
-  margin-top: 16px;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 192.5px 233px 143.5px 1fr;
   font-size: 12px;
   line-height: 1.5;
 }
+.invoice-footer > div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-footer > div:last-child { white-space: nowrap; }
 .invoice-footer b { display: block; }
 .invoice-footer .gap { display: block; margin-top: 6px; }
 </style>
@@ -1535,30 +1485,22 @@ body {
     <section class="invoice-page">
       <div class="invoice-page__header">
     <header class="invoice-header">
-      <!-- Top band: logo (left half) | title, meta, recipient (right column) -->
-      <div class="invoice-header__top">
-        <div class="invoice-header__logo"><img src="data:image/png;base64,AAA" alt="" /></div>
-        <div>
-          <div class="invoice-header__title">Faktura</div>
-          <dl class="invoice-header__meta">
-            <dt>Fakturadatum</dt><dd>2026-08-13</dd>
-            <dt>Fakturanr</dt><dd>39</dd>
-            
-            <dt>OCR</dt><dd>398</dd>
-          </dl>
-          <div class="invoice-header__recipient">
-            Svensson Fastigheter AB<br>
-            Kungsportsavenyen 21<br>
-            411 36 Göteborg
-          </div>
-        </div>
-        <div class="invoice-header__sida">Sida 1(1)</div>
+      <div class="invoice-header__logo"><img src="data:image/png;base64,AAA" alt="" /></div>
+      <div class="invoice-header__sida">Sida 1(1)</div>
+      <div class="invoice-header__title">Faktura</div>
+      <div class="invoice-header__recipient">
+        Svensson Fastigheter AB<br>
+        Kungsportsavenyen 21<br>
+        411 36 Göteborg
       </div>
-      <!-- Detail row: customer refs | our refs, top-aligned -->
+      <dl class="invoice-header__meta">
+        <dt>Fakturadatum</dt><dd>2026-08-13</dd>
+        <dt>Fakturanr</dt><dd>39</dd>
+        
+        <dt>OCR</dt><dd>398</dd>
+      </dl>
       <div class="invoice-header__details">
-        <dl>
-          <!-- As on the invoices Geal sends today: customer no, their order no,
-               and the customer's VAT number (Maria, 2026-09-23). -->
+        <dl class="wide-labels">
           <dt>Kundnr</dt><dd>1001</dd>
           <dt>Er referens</dt><dd>Kalle</dd>
           <dt>Ert ordernr</dt><dd>PO-77</dd>
@@ -1574,7 +1516,7 @@ body {
     </header>
   </div>
       <div class="invoice-page__body">
-    <table class="invoice-lines" style="height:580px;">
+    <table class="invoice-lines">
       <colgroup>
         <col style="width: 9%;" />
         <col style="width: 39%;" />
@@ -1627,13 +1569,9 @@ body {
           <td class="description" colspan="5">Tillkommande arbeten</td>
         </tr>
       
-        <tr class="invoice-lines__filler" style="height:302px;"><td colspan="6"></td></tr>
       </tbody>
-      
-    <tfoot class="invoice-lines__footer">
-      <tr>
-        <td colspan="6" class="invoice-summary-cell">
-          <div class="invoice-summary">
+    </table>
+  <div class="invoice-summary-pin"><div class="invoice-summary">
             
             <div class="invoice-summary__body">
               
@@ -1657,18 +1595,12 @@ body {
                   </div>
                 </div>
                 <div class="invoice-summary__vat">
-                  <span>Moms 25% 1 546,88 (6 187,50)&nbsp;&nbsp;Moms 12% 399,98 (3 333,15)&nbsp;&nbsp;Moms 6% 5,94 (99,00)</span>
-                  <span class="bank"><b>IBAN</b> SE45 5000 0000 0583 9825 7466&nbsp;&nbsp;<b>BIC</b> ESSESESS</span>
+                  <span><span class="nowrap">Moms 25% 1 546,88</span> <span class="nowrap">(6 187,50)</span><br><span class="nowrap">Moms 12% 399,98</span> <span class="nowrap">(3 333,15)</span><br><span class="nowrap">Moms 6% 5,94</span> <span class="nowrap">(99,00)</span></span>
+                  <span class="bank"><span class="pay"><b>IBAN</b> SE45 5000 0000 0583 9825 7466</span> <span class="pay"><b>BIC</b> ESSESESS</span></span>
                 </div>
               </div>
             </div>
-          </div>
-        </td>
-      </tr>
-    </tfoot>
-  
-    </table>
-  </div>
+          </div></div></div>
       <div class="invoice-page__footer">
     <div class="invoice-footer">
       <div>
@@ -1707,7 +1639,7 @@ exports[`SE PDF output is unchanged offer — items 1`] = `
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: "Liberation Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: #1b1b1b;
@@ -1724,55 +1656,55 @@ body {
   overflow: hidden;
 }
 .invoice-page:last-child { page-break-after: auto; }
-.invoice-page__header { padding: 14mm 16mm 0; }
+.invoice-page__header { padding: 14mm 16mm 0; flex: none; }
 .invoice-page__body { flex: 1; padding: 0 16mm; display: flex; flex-direction: column; }
-.invoice-page__footer { padding: 0 16mm 8mm; }
+/* Fixed footer box: the totals band ends at its top edge, the footer text
+   starts 50.7px lower (as on the mock). */
+.invoice-page__footer { flex: none; height: 199px; padding: 50.7px 16mm 0; }
 
-/* ---- Header, measured off the invoice Geal sends today (Faktura 65):
-   logo on the left half; the right column holds "Faktura", the meta pairs
-   (indented) and the recipient, all on one left edge; "Sida" in the corner.
-   The detail row below uses the same two columns, so "Vår referens" lines up
-   under "Faktura". ---- */
-.invoice-header__top {
-  position: relative;
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-}
-.invoice-header__logo img { max-height: 120px; max-width: 290px; object-fit: contain; display: block; }
-.invoice-header__sida { position: absolute; top: -10px; right: 0; font-size: 12px; color: #333; }
-.invoice-header__title { font-size: 24px; font-weight: bold; margin: 12px 0 8px; }
+/* ---- Header. The top band is placed absolutely (positions in px from the
+   header top = 14mm below the page edge), so a wide logo or a long name never
+   pushes another column. The detail rows flow below it. ---- */
+.invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 45px; }
+.invoice-header__logo img { max-height: 45px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
+.invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
+.invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
 .invoice-header__meta {
+  position: absolute;
+  left: 504.5px;
+  right: 0;
+  top: 28.8px;
   display: grid;
-  grid-template-columns: minmax(82px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
+  grid-template-columns: 103.5px 1fr;
   font-size: 13px;
-  line-height: 1.3;
-  margin: 0 0 16px 138px;
+  line-height: 20.75px;
+  margin: 0;
 }
-.invoice-header__meta dt { margin: 0; }
+/* Kreditfakturadatum is wider than the column: the block starts further left. */
+.invoice-header__meta--wide { left: 491.5px; grid-template-columns: 116.5px 1fr; }
+.invoice-header--wide-meta .invoice-header__recipient { width: 240px; }
+.invoice-header__meta dt { margin: 0; white-space: nowrap; }
 .invoice-header__meta dd { margin: 0; white-space: nowrap; }
-.invoice-header__recipient { font-weight: normal; font-size: 13px; line-height: 1.3; }
 
-.invoice-header__details {
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-  margin: 80px 0 14px;
-}
+.invoice-header__details { display: grid; grid-template-columns: 465px 1fr; align-items: start; }
 .invoice-header__details dl {
   display: grid;
-  grid-template-columns: minmax(96px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
-  line-height: 1.3;
+  line-height: 20.75px;
   font-size: 13px;
   margin: 0;
   align-content: start;
 }
+.invoice-header__details dl:first-child { grid-template-columns: 83px 1fr; }
+.invoice-header__details dl:last-child { grid-template-columns: 112px 1fr; }
+.invoice-header__details dl.wide-labels:first-child { grid-template-columns: 104px 1fr; }
+.invoice-header__details dl.wide-labels:last-child { grid-template-columns: 128px 1fr; }
 .invoice-header__details dt { margin: 0; }
 .invoice-header__details dd { margin: 0; white-space: nowrap; }
+/* Our references: a name longer than the column runs on into the page margin
+   (up to 130px wide) before it wraps, so «Alexander Gerhard» stays on one line. */
+.invoice-header__details dl:last-child dd { white-space: normal; width: max-content; max-width: 130px; }
 
 /* ---- Line items: borderless, horizontal rules only ---- */
 .invoice-lines {
@@ -1785,19 +1717,17 @@ body {
 .invoice-lines thead th {
   text-align: left;
   font-weight: normal;
-  padding: 8px 10px 9px;
+  padding: 8px 10px 10px;
   border-top: 1px solid #d5dae1;
   border-bottom: 1px solid #d5dae1;
   font-size: 13px;
   vertical-align: bottom;
 }
 .invoice-lines tbody td {
-  padding: 14px 10px 0;
+  padding: 14px 10px 10.4px;
   font-size: 13px;
   vertical-align: top;
 }
-.invoice-lines__filler td { padding: 0; line-height: 0; border: none; }
-.invoice-lines__footer td { vertical-align: bottom; border: none; padding: 0; }
 .description { text-align: left; white-space: normal; word-break: break-word; }
 .nowrap, .quantity, .unit, .amount { white-space: nowrap; }
 .amount { font-variant-numeric: tabular-nums; }
@@ -1805,7 +1735,9 @@ body {
 .reverse-note { font-size: 13px; padding: 12px 10px 0; }
 
 /* ---- Summary band: note + rules + Exkl./Moms/Totalt/ATT BETALA ---- */
-.invoice-summary-cell { padding: 0; }
+/* Invoice: the band sits at the bottom of the page body, right above the
+   footer box, whatever the number of rows. */
+.invoice-summary-pin { margin-top: auto; }
 .invoice-summary { width: 100%; }
 .invoice-summary__note { font-size: 13px; padding: 0 10px 8px; line-height: 1.5; }
 .invoice-summary__totals {
@@ -1818,15 +1750,21 @@ body {
 .invoice-summary__totals .lbl { font-size: 13px; font-weight: bold; padding-bottom: 2px; }
 .invoice-summary__totals .val { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .invoice-summary__totals .att-lbl { text-align: right; }
-.invoice-summary__totals .att-val { text-align: right; font-size: 15px; font-weight: bold; }
+.invoice-summary__totals .att-val { text-align: right; font-size: 18px; font-weight: bold; }
 .invoice-summary__vat {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 175px 1fr;
   border-top: 1px solid #d5dae1;
   padding: 8px 10px 0;
   font-size: 13px;
+  line-height: 1.45;
   column-gap: 16px;
 }
+.invoice-summary__vat .bank { text-align: right; }
+.invoice-summary__vat .pay { white-space: nowrap; }
+.invoice-summary__vat .pay + .pay { margin-left: 3.6px; }
+/* No bank line: the VAT breakdown gets the whole width. */
+.invoice-summary__vat--full { grid-template-columns: 1fr; }
 .invoice-summary__vat .bank b { font-weight: bold; }
 /* Payment QR sits to the left of the totals band, bottom-aligned with it. */
 .invoice-summary__body { display: flex; align-items: flex-end; gap: 22px; }
@@ -1838,20 +1776,20 @@ body {
 /* ---- Footer ---- */
 .invoice-footer {
   width: 100%;
-  margin-top: 16px;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 192.5px 233px 143.5px 1fr;
   font-size: 12px;
   line-height: 1.5;
 }
+.invoice-footer > div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-footer > div:last-child { white-space: nowrap; }
 .invoice-footer b { display: block; }
 .invoice-footer .gap { display: block; margin-top: 6px; }
 
 @page { size: A4; margin: 14mm 0 8mm; }
 .offer-sheet { width: 210mm; min-height: 274mm; display: flex; flex-direction: column; }
 .offer-sheet .invoice-page__header { padding-top: 0; }
-.offer-sheet .invoice-page__footer { padding-bottom: 0; }
+.offer-sheet .invoice-page__footer { height: auto; padding-bottom: 0; }
 .offer-sheet .invoice-header__details dd { white-space: normal; }
 .offer-subtitle { font-size: 15px; font-weight: bold; margin: 12px 0 10px; padding: 0 10px; }
 .offer-section { margin: 0 0 18px; padding: 0 10px; }
@@ -1878,21 +1816,17 @@ body {
     <section class="offer-sheet">
       <div class="invoice-page__header">
         <header class="invoice-header">
-          <div class="invoice-header__top">
-            <div class="invoice-header__logo"><img src="data:image/png;base64,AAA" alt="" /></div>
-            <div>
-              <div class="invoice-header__title">Offert</div>
-              <dl class="invoice-header__meta">
-                <dt>Datum</dt><dd>2026-08-01</dd>
-                <dt>Offertnr</dt><dd>7</dd>
-              </dl>
-              <div class="invoice-header__recipient">
-                Kund AB<br>
+          <div class="invoice-header__logo"><img src="data:image/png;base64,AAA" alt="" /></div>
+          <div class="invoice-header__title">Offert</div>
+          <div class="invoice-header__recipient">
+            Kund AB<br>
                 &nbsp;<br>
                 &nbsp;
-              </div>
-            </div>
           </div>
+          <dl class="invoice-header__meta">
+            <dt>Datum</dt><dd>2026-08-01</dd>
+            <dt>Offertnr</dt><dd>7</dd>
+          </dl>
           <div class="invoice-header__details">
             <dl><dt>E-post</dt><dd>kund@example.se</dd></dl>
             <dl><dt>Projektledare</dt><dd>Maria</dd><dt>Giltig till</dt><dd>2026-08-31</dd></dl>
@@ -1957,9 +1891,7 @@ body {
           <td class="r nowrap amount">99,00</td>
         </tr>
       
-        
       </tbody>
-      
     </table>
   </div>
           
@@ -1992,8 +1924,8 @@ body {
                     <div class="val att-val">SEK 11 818,96</div>
                   </div>
                 </div>
-                <div class="invoice-summary__vat">
-                  <span>Moms 25% 1 546,88 (6 187,50)&nbsp;&nbsp;Moms 12% 399,98 (3 333,15)&nbsp;&nbsp;Moms 6% 5,94 (99,00)</span>
+                <div class="invoice-summary__vat invoice-summary__vat--full">
+                  <span><span class="nowrap">Moms 25% 1 546,88</span> <span class="nowrap">(6 187,50)</span><br><span class="nowrap">Moms 12% 399,98</span> <span class="nowrap">(3 333,15)</span><br><span class="nowrap">Moms 6% 5,94</span> <span class="nowrap">(99,00)</span></span>
                   <span></span>
                 </div>
               </div>
@@ -2038,7 +1970,7 @@ exports[`SE PDF output is unchanged offer — price text 1`] = `
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: "Liberation Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: #1b1b1b;
@@ -2055,55 +1987,55 @@ body {
   overflow: hidden;
 }
 .invoice-page:last-child { page-break-after: auto; }
-.invoice-page__header { padding: 14mm 16mm 0; }
+.invoice-page__header { padding: 14mm 16mm 0; flex: none; }
 .invoice-page__body { flex: 1; padding: 0 16mm; display: flex; flex-direction: column; }
-.invoice-page__footer { padding: 0 16mm 8mm; }
+/* Fixed footer box: the totals band ends at its top edge, the footer text
+   starts 50.7px lower (as on the mock). */
+.invoice-page__footer { flex: none; height: 199px; padding: 50.7px 16mm 0; }
 
-/* ---- Header, measured off the invoice Geal sends today (Faktura 65):
-   logo on the left half; the right column holds "Faktura", the meta pairs
-   (indented) and the recipient, all on one left edge; "Sida" in the corner.
-   The detail row below uses the same two columns, so "Vår referens" lines up
-   under "Faktura". ---- */
-.invoice-header__top {
-  position: relative;
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-}
-.invoice-header__logo img { max-height: 120px; max-width: 290px; object-fit: contain; display: block; }
-.invoice-header__sida { position: absolute; top: -10px; right: 0; font-size: 12px; color: #333; }
-.invoice-header__title { font-size: 24px; font-weight: bold; margin: 12px 0 8px; }
+/* ---- Header. The top band is placed absolutely (positions in px from the
+   header top = 14mm below the page edge), so a wide logo or a long name never
+   pushes another column. The detail rows flow below it. ---- */
+.invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 45px; }
+.invoice-header__logo img { max-height: 45px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
+.invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
+.invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
 .invoice-header__meta {
+  position: absolute;
+  left: 504.5px;
+  right: 0;
+  top: 28.8px;
   display: grid;
-  grid-template-columns: minmax(82px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
+  grid-template-columns: 103.5px 1fr;
   font-size: 13px;
-  line-height: 1.3;
-  margin: 0 0 16px 138px;
+  line-height: 20.75px;
+  margin: 0;
 }
-.invoice-header__meta dt { margin: 0; }
+/* Kreditfakturadatum is wider than the column: the block starts further left. */
+.invoice-header__meta--wide { left: 491.5px; grid-template-columns: 116.5px 1fr; }
+.invoice-header--wide-meta .invoice-header__recipient { width: 240px; }
+.invoice-header__meta dt { margin: 0; white-space: nowrap; }
 .invoice-header__meta dd { margin: 0; white-space: nowrap; }
-.invoice-header__recipient { font-weight: normal; font-size: 13px; line-height: 1.3; }
 
-.invoice-header__details {
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-  margin: 80px 0 14px;
-}
+.invoice-header__details { display: grid; grid-template-columns: 465px 1fr; align-items: start; }
 .invoice-header__details dl {
   display: grid;
-  grid-template-columns: minmax(96px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
-  line-height: 1.3;
+  line-height: 20.75px;
   font-size: 13px;
   margin: 0;
   align-content: start;
 }
+.invoice-header__details dl:first-child { grid-template-columns: 83px 1fr; }
+.invoice-header__details dl:last-child { grid-template-columns: 112px 1fr; }
+.invoice-header__details dl.wide-labels:first-child { grid-template-columns: 104px 1fr; }
+.invoice-header__details dl.wide-labels:last-child { grid-template-columns: 128px 1fr; }
 .invoice-header__details dt { margin: 0; }
 .invoice-header__details dd { margin: 0; white-space: nowrap; }
+/* Our references: a name longer than the column runs on into the page margin
+   (up to 130px wide) before it wraps, so «Alexander Gerhard» stays on one line. */
+.invoice-header__details dl:last-child dd { white-space: normal; width: max-content; max-width: 130px; }
 
 /* ---- Line items: borderless, horizontal rules only ---- */
 .invoice-lines {
@@ -2116,19 +2048,17 @@ body {
 .invoice-lines thead th {
   text-align: left;
   font-weight: normal;
-  padding: 8px 10px 9px;
+  padding: 8px 10px 10px;
   border-top: 1px solid #d5dae1;
   border-bottom: 1px solid #d5dae1;
   font-size: 13px;
   vertical-align: bottom;
 }
 .invoice-lines tbody td {
-  padding: 14px 10px 0;
+  padding: 14px 10px 10.4px;
   font-size: 13px;
   vertical-align: top;
 }
-.invoice-lines__filler td { padding: 0; line-height: 0; border: none; }
-.invoice-lines__footer td { vertical-align: bottom; border: none; padding: 0; }
 .description { text-align: left; white-space: normal; word-break: break-word; }
 .nowrap, .quantity, .unit, .amount { white-space: nowrap; }
 .amount { font-variant-numeric: tabular-nums; }
@@ -2136,7 +2066,9 @@ body {
 .reverse-note { font-size: 13px; padding: 12px 10px 0; }
 
 /* ---- Summary band: note + rules + Exkl./Moms/Totalt/ATT BETALA ---- */
-.invoice-summary-cell { padding: 0; }
+/* Invoice: the band sits at the bottom of the page body, right above the
+   footer box, whatever the number of rows. */
+.invoice-summary-pin { margin-top: auto; }
 .invoice-summary { width: 100%; }
 .invoice-summary__note { font-size: 13px; padding: 0 10px 8px; line-height: 1.5; }
 .invoice-summary__totals {
@@ -2149,15 +2081,21 @@ body {
 .invoice-summary__totals .lbl { font-size: 13px; font-weight: bold; padding-bottom: 2px; }
 .invoice-summary__totals .val { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .invoice-summary__totals .att-lbl { text-align: right; }
-.invoice-summary__totals .att-val { text-align: right; font-size: 15px; font-weight: bold; }
+.invoice-summary__totals .att-val { text-align: right; font-size: 18px; font-weight: bold; }
 .invoice-summary__vat {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 175px 1fr;
   border-top: 1px solid #d5dae1;
   padding: 8px 10px 0;
   font-size: 13px;
+  line-height: 1.45;
   column-gap: 16px;
 }
+.invoice-summary__vat .bank { text-align: right; }
+.invoice-summary__vat .pay { white-space: nowrap; }
+.invoice-summary__vat .pay + .pay { margin-left: 3.6px; }
+/* No bank line: the VAT breakdown gets the whole width. */
+.invoice-summary__vat--full { grid-template-columns: 1fr; }
 .invoice-summary__vat .bank b { font-weight: bold; }
 /* Payment QR sits to the left of the totals band, bottom-aligned with it. */
 .invoice-summary__body { display: flex; align-items: flex-end; gap: 22px; }
@@ -2169,20 +2107,20 @@ body {
 /* ---- Footer ---- */
 .invoice-footer {
   width: 100%;
-  margin-top: 16px;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 192.5px 233px 143.5px 1fr;
   font-size: 12px;
   line-height: 1.5;
 }
+.invoice-footer > div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-footer > div:last-child { white-space: nowrap; }
 .invoice-footer b { display: block; }
 .invoice-footer .gap { display: block; margin-top: 6px; }
 
 @page { size: A4; margin: 14mm 0 8mm; }
 .offer-sheet { width: 210mm; min-height: 274mm; display: flex; flex-direction: column; }
 .offer-sheet .invoice-page__header { padding-top: 0; }
-.offer-sheet .invoice-page__footer { padding-bottom: 0; }
+.offer-sheet .invoice-page__footer { height: auto; padding-bottom: 0; }
 .offer-sheet .invoice-header__details dd { white-space: normal; }
 .offer-subtitle { font-size: 15px; font-weight: bold; margin: 12px 0 10px; padding: 0 10px; }
 .offer-section { margin: 0 0 18px; padding: 0 10px; }
@@ -2209,21 +2147,17 @@ body {
     <section class="offer-sheet">
       <div class="invoice-page__header">
         <header class="invoice-header">
-          <div class="invoice-header__top">
-            <div class="invoice-header__logo"></div>
-            <div>
-              <div class="invoice-header__title">Offert</div>
-              <dl class="invoice-header__meta">
-                <dt>Datum</dt><dd>&nbsp;</dd>
-                <dt>Offertnr</dt><dd>8</dd>
-              </dl>
-              <div class="invoice-header__recipient">
-                Kund AB<br>
+          <div class="invoice-header__logo"></div>
+          <div class="invoice-header__title">Offert</div>
+          <div class="invoice-header__recipient">
+            Kund AB<br>
                 &nbsp;<br>
                 &nbsp;
-              </div>
-            </div>
           </div>
+          <dl class="invoice-header__meta">
+            <dt>Datum</dt><dd>&nbsp;</dd>
+            <dt>Offertnr</dt><dd>8</dd>
+          </dl>
           <div class="invoice-header__details">
             <dl></dl>
             <dl></dl>

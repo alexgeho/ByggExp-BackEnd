@@ -118,7 +118,7 @@ const OFFER_PDF_CSS = `
 @page { size: A4; margin: 14mm 0 8mm; }
 .offer-sheet { width: 210mm; min-height: 274mm; display: flex; flex-direction: column; }
 .offer-sheet .invoice-page__header { padding-top: 0; }
-.offer-sheet .invoice-page__footer { padding-bottom: 0; }
+.offer-sheet .invoice-page__footer { height: auto; padding-bottom: 0; }
 .offer-sheet .invoice-header__details dd { white-space: normal; }
 .offer-subtitle { font-size: 15px; font-weight: bold; margin: 12px 0 10px; padding: 0 10px; }
 .offer-section { margin: 0 0 18px; padding: 0 10px; }
@@ -259,19 +259,15 @@ export function buildOfferPdfHtml(
     <section class="offer-sheet">
       <div class="invoice-page__header">
         <header class="invoice-header">
-          <div class="invoice-header__top">
-            <div class="invoice-header__logo">${logo}</div>
-            <div>
-              <div class="invoice-header__title">${W.title}</div>
-              <dl class="invoice-header__meta">
-                <dt>${W.date}</dt><dd>${text(L.date(data.date)) || "&nbsp;"}</dd>
-                <dt>${W.offerNo}</dt><dd>${text(data.offerNumber) || "&nbsp;"}</dd>
-              </dl>
-              <div class="invoice-header__recipient">
-                ${recipientHtml(data)}
-              </div>
-            </div>
+          <div class="invoice-header__logo">${logo}</div>
+          <div class="invoice-header__title">${W.title}</div>
+          <div class="invoice-header__recipient">
+            ${recipientHtml(data)}
           </div>
+          <dl class="invoice-header__meta">
+            <dt>${W.date}</dt><dd>${text(L.date(data.date)) || "&nbsp;"}</dd>
+            <dt>${W.offerNo}</dt><dd>${text(data.offerNumber) || "&nbsp;"}</dd>
+          </dl>
           <div class="invoice-header__details">
             <dl>${customerPairs}</dl>
             <dl>${ourPairs}</dl>

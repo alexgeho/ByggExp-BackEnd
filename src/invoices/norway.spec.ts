@@ -180,8 +180,12 @@ describe("NO invoice PDF", () => {
   });
 
   it("breaks VAT down per rate (25 % and 15 %)", () => {
-    expect(html).toContain(`Mva 25&nbsp;% 2${NBSP}000,00 (8${NBSP}000,00)`);
-    expect(html).toContain("Mva 15&nbsp;% 30,00 (200,00)");
+    // Each rate is its own line: amount, then the base (spans removed).
+    const plain = html.replace(/<\/?span[^>]*>/g, "");
+    expect(plain).toContain(
+      `Mva 25&nbsp;% 2${NBSP}000,00 (8${NBSP}000,00)<br>`,
+    );
+    expect(plain).toContain("Mva 15&nbsp;% 30,00 (200,00)");
   });
 
   it("prints org.nr with MVA and Foretaksregisteret, kontonummer and KID", () => {

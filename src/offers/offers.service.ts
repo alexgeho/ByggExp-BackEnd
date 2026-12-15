@@ -18,6 +18,7 @@ import {
   buildOfferPdfHtml,
   OfferPdfData,
 } from "./templates/offer-pdf.template";
+import { embedPdfFonts } from "../common/pdf/document-pdf";
 import { computeOfferTotals as computeOfferTotalsMath } from "./offer-math";
 import { CreateOfferDto } from "./dto/create-offer.dto";
 import { UpdateOfferDto } from "./dto/update-offer.dto";
@@ -179,7 +180,7 @@ export class OffersService {
     };
     if (isNorway(await this.countryOf(offer))) data.country = "NO";
 
-    return buildOfferPdfHtml(data, logoDataUrl);
+    return embedPdfFonts(buildOfferPdfHtml(data, logoDataUrl));
   }
 
   async buildOfferPdf(id: string, user: AuthUser): Promise<Buffer> {
@@ -189,6 +190,8 @@ export class OffersService {
     try {
       const page = await browser.newPage();
       await page.setContent(html, { waitUntil: "load" });
+      // The embedded Liberation Sans must be ready before printing.
+      await page.evaluate("document.fonts.ready.then(() => true)");
       const options = {
         format: "A4",
         printBackground: true,

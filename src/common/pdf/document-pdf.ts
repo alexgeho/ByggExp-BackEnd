@@ -6,6 +6,8 @@
 // offer, so fonts, spacing and design stay the same").
 //
 // Swedish invoice output is guarded byte-for-byte by se-pdf-snapshot.spec.ts.
+import { existsSync, readFileSync } from "fs";
+import { join } from "path";
 import { deductionMeta } from "../../invoices/invoice-math";
 import {
   formatKontonummer,
@@ -99,22 +101,34 @@ export type InvoicePdfData = {
   deliveryPlace?: string;
 };
 
+// Vertical rhythm of the document header and footer (px), shared with the
+// invoice pagination maths so the CSS and the row capacity agree.
+export const ROW_LINE_PX = 20.75; // header meta + detail rows
+export const HEADER_DETAILS_TOP_PX = 152; // header top → first detail row
+export const HEADER_DETAILS_BOTTOM_PX = 13; // last detail row → table rule
+export const FOOTER_BOX_PX = 199; // totals band bottom → page bottom
+export const FOOTER_GAP_PX = 50.7; // totals band bottom → footer text box
+
 export type VatGroup = {
   rate: number;
   base: number;
   amount: number;
 };
 
-// Layout mirrors a standard Swedish invoice (Fortnox/Qurant style): logo top-left,
-// title + invoice meta + recipient top-right, a borderless line table with only
-// horizontal rules, and a bottom band of Exkl. moms / Moms / Totalt / ATT BETALA
-// above a four-column company footer.
+// Layout measured off the approved reference mock (owner 2026-12-15, page =
+// 210mm = 794 css px): logo top-left; "Faktura" with the recipient (bold)
+// under it in the middle column; the date/number/OCR block and «Sida» on the
+// right; the customer / our reference rows below; a borderless line table with
+// horizontal rules only; the totals band and a four-column company footer.
+// Every column has a fixed width, so the content never moves the layout.
+// The font is Liberation Sans (metric-compatible with Helvetica/Arial), embedded
+// by embedPdfFonts() — the Linux servers have neither Helvetica nor Arial.
 export const DOCUMENT_PDF_CSS = `
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: "Liberation Sans", Helvetica, Arial, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: #1b1b1b;
@@ -131,55 +145,55 @@ body {
   overflow: hidden;
 }
 .invoice-page:last-child { page-break-after: auto; }
-.invoice-page__header { padding: 14mm 16mm 0; }
+.invoice-page__header { padding: 14mm 16mm 0; flex: none; }
 .invoice-page__body { flex: 1; padding: 0 16mm; display: flex; flex-direction: column; }
-.invoice-page__footer { padding: 0 16mm 8mm; }
+/* Fixed footer box: the totals band ends at its top edge, the footer text
+   starts ${FOOTER_GAP_PX}px lower (as on the mock). */
+.invoice-page__footer { flex: none; height: ${FOOTER_BOX_PX}px; padding: ${FOOTER_GAP_PX}px 16mm 0; }
 
-/* ---- Header, measured off the invoice Geal sends today (Faktura 65):
-   logo on the left half; the right column holds "Faktura", the meta pairs
-   (indented) and the recipient, all on one left edge; "Sida" in the corner.
-   The detail row below uses the same two columns, so "Vår referens" lines up
-   under "Faktura". ---- */
-.invoice-header__top {
-  position: relative;
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-}
-.invoice-header__logo img { max-height: 120px; max-width: 290px; object-fit: contain; display: block; }
-.invoice-header__sida { position: absolute; top: -10px; right: 0; font-size: 12px; color: #333; }
-.invoice-header__title { font-size: 24px; font-weight: bold; margin: 12px 0 8px; }
+/* ---- Header. The top band is placed absolutely (positions in px from the
+   header top = 14mm below the page edge), so a wide logo or a long name never
+   pushes another column. The detail rows flow below it. ---- */
+.invoice-header { position: relative; padding-top: ${HEADER_DETAILS_TOP_PX}px; padding-bottom: ${HEADER_DETAILS_BOTTOM_PX}px; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 45px; }
+.invoice-header__logo img { max-height: 45px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
+.invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
+.invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
 .invoice-header__meta {
+  position: absolute;
+  left: 504.5px;
+  right: 0;
+  top: 28.8px;
   display: grid;
-  grid-template-columns: minmax(82px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
+  grid-template-columns: 103.5px 1fr;
   font-size: 13px;
-  line-height: 1.3;
-  margin: 0 0 16px 138px;
+  line-height: ${ROW_LINE_PX}px;
+  margin: 0;
 }
-.invoice-header__meta dt { margin: 0; }
+/* Kreditfakturadatum is wider than the column: the block starts further left. */
+.invoice-header__meta--wide { left: 491.5px; grid-template-columns: 116.5px 1fr; }
+.invoice-header--wide-meta .invoice-header__recipient { width: 240px; }
+.invoice-header__meta dt { margin: 0; white-space: nowrap; }
 .invoice-header__meta dd { margin: 0; white-space: nowrap; }
-.invoice-header__recipient { font-weight: normal; font-size: 13px; line-height: 1.3; }
 
-.invoice-header__details {
-  display: grid;
-  grid-template-columns: 373px 1fr;
-  align-items: start;
-  margin: 80px 0 14px;
-}
+.invoice-header__details { display: grid; grid-template-columns: 465px 1fr; align-items: start; }
 .invoice-header__details dl {
   display: grid;
-  grid-template-columns: minmax(96px, max-content) max-content;
-  column-gap: 10px;
-  row-gap: 0;
-  line-height: 1.3;
+  line-height: ${ROW_LINE_PX}px;
   font-size: 13px;
   margin: 0;
   align-content: start;
 }
+.invoice-header__details dl:first-child { grid-template-columns: 83px 1fr; }
+.invoice-header__details dl:last-child { grid-template-columns: 112px 1fr; }
+.invoice-header__details dl.wide-labels:first-child { grid-template-columns: 104px 1fr; }
+.invoice-header__details dl.wide-labels:last-child { grid-template-columns: 128px 1fr; }
 .invoice-header__details dt { margin: 0; }
 .invoice-header__details dd { margin: 0; white-space: nowrap; }
+/* Our references: a name longer than the column runs on into the page margin
+   (up to 130px wide) before it wraps, so «Alexander Gerhard» stays on one line. */
+.invoice-header__details dl:last-child dd { white-space: normal; width: max-content; max-width: 130px; }
 
 /* ---- Line items: borderless, horizontal rules only ---- */
 .invoice-lines {
@@ -192,19 +206,17 @@ body {
 .invoice-lines thead th {
   text-align: left;
   font-weight: normal;
-  padding: 8px 10px 9px;
+  padding: 8px 10px 10px;
   border-top: 1px solid #d5dae1;
   border-bottom: 1px solid #d5dae1;
   font-size: 13px;
   vertical-align: bottom;
 }
 .invoice-lines tbody td {
-  padding: 14px 10px 0;
+  padding: 14px 10px 10.4px;
   font-size: 13px;
   vertical-align: top;
 }
-.invoice-lines__filler td { padding: 0; line-height: 0; border: none; }
-.invoice-lines__footer td { vertical-align: bottom; border: none; padding: 0; }
 .description { text-align: left; white-space: normal; word-break: break-word; }
 .nowrap, .quantity, .unit, .amount { white-space: nowrap; }
 .amount { font-variant-numeric: tabular-nums; }
@@ -212,7 +224,9 @@ body {
 .reverse-note { font-size: 13px; padding: 12px 10px 0; }
 
 /* ---- Summary band: note + rules + Exkl./Moms/Totalt/ATT BETALA ---- */
-.invoice-summary-cell { padding: 0; }
+/* Invoice: the band sits at the bottom of the page body, right above the
+   footer box, whatever the number of rows. */
+.invoice-summary-pin { margin-top: auto; }
 .invoice-summary { width: 100%; }
 .invoice-summary__note { font-size: 13px; padding: 0 10px 8px; line-height: 1.5; }
 .invoice-summary__totals {
@@ -225,15 +239,21 @@ body {
 .invoice-summary__totals .lbl { font-size: 13px; font-weight: bold; padding-bottom: 2px; }
 .invoice-summary__totals .val { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .invoice-summary__totals .att-lbl { text-align: right; }
-.invoice-summary__totals .att-val { text-align: right; font-size: 15px; font-weight: bold; }
+.invoice-summary__totals .att-val { text-align: right; font-size: 18px; font-weight: bold; }
 .invoice-summary__vat {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 175px 1fr;
   border-top: 1px solid #d5dae1;
   padding: 8px 10px 0;
   font-size: 13px;
+  line-height: 1.45;
   column-gap: 16px;
 }
+.invoice-summary__vat .bank { text-align: right; }
+.invoice-summary__vat .pay { white-space: nowrap; }
+.invoice-summary__vat .pay + .pay { margin-left: 3.6px; }
+/* No bank line: the VAT breakdown gets the whole width. */
+.invoice-summary__vat--full { grid-template-columns: 1fr; }
 .invoice-summary__vat .bank b { font-weight: bold; }
 /* Payment QR sits to the left of the totals band, bottom-aligned with it. */
 .invoice-summary__body { display: flex; align-items: flex-end; gap: 22px; }
@@ -245,16 +265,56 @@ body {
 /* ---- Footer ---- */
 .invoice-footer {
   width: 100%;
-  margin-top: 16px;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 192.5px 233px 143.5px 1fr;
   font-size: 12px;
   line-height: 1.5;
 }
+.invoice-footer > div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-footer > div:last-child { white-space: nowrap; }
 .invoice-footer b { display: block; }
 .invoice-footer .gap { display: block; margin-top: 6px; }
 `;
+
+// Liberation Sans (SIL OFL, assets/fonts/LICENSE-LiberationSans.txt) as data
+// URLs. Production renders on Linux, which has no Helvetica/Arial: without the
+// embedded font Chrome falls back to DejaVu Sans and every width changes. Read
+// from <cwd>/assets/fonts — the release folder holds assets/, as for the e-mail
+// logo (mail.service.ts).
+const PDF_FONT_FILES = [
+  { file: "LiberationSans-Regular.ttf", weight: 400 },
+  { file: "LiberationSans-Bold.ttf", weight: 700 },
+];
+let pdfFontFaceCssCache: string | undefined;
+
+export function pdfFontFaceCss(): string {
+  if (pdfFontFaceCssCache !== undefined) return pdfFontFaceCssCache;
+  const dirs = [
+    join(process.cwd(), "assets", "fonts"),
+    join(__dirname, "..", "..", "..", "assets", "fonts"),
+    join(__dirname, "..", "..", "..", "..", "assets", "fonts"),
+  ];
+  const dir = dirs.find((d) => existsSync(join(d, PDF_FONT_FILES[0].file)));
+  if (!dir) {
+    // No font files: the stack falls back to Helvetica/Arial. Not cached, so a
+    // later call can still pick the files up.
+    return "";
+  }
+  pdfFontFaceCssCache = PDF_FONT_FILES.map(({ file, weight }) => {
+    const data = readFileSync(join(dir, file)).toString("base64");
+    return `@font-face { font-family: "Liberation Sans"; src: url(data:font/ttf;base64,${data}) format("truetype"); font-weight: ${weight}; font-style: normal; }`;
+  }).join("\n");
+  return pdfFontFaceCssCache;
+}
+
+// Puts the @font-face rules in front of the document's first <style>. Applied
+// to the finished HTML (PDF and HTML preview), so the template snapshots stay
+// free of ~370 KB of base64.
+export function embedPdfFonts(html: string): string {
+  const css = pdfFontFaceCss();
+  if (!css) return html;
+  return html.replace("<style>", `<style>${css}\n`);
+}
 
 export function formatInvoiceAmount(value: number): string {
   return new Intl.NumberFormat("sv-SE", {
@@ -291,7 +351,6 @@ export type InvoiceLocale = {
   amount: (value: number) => string;
   date: (value?: string) => string;
   unit: (value?: string) => string;
-  detailsRows: number;
   invoice: string;
   creditNote: string;
   invoiceDate: string;
@@ -334,7 +393,6 @@ export const SV_LOCALE: InvoiceLocale = {
   amount: (value) => formatInvoiceAmount(value),
   date: (value) => value ?? "",
   unit: (value) => value || "st",
-  detailsRows: 4,
   invoice: "Faktura",
   creditNote: "Kreditfaktura",
   invoiceDate: "Fakturadatum",
@@ -384,7 +442,6 @@ export const NB_LOCALE: InvoiceLocale = {
   amount: (value) => formatNokNumber(value),
   date: (value) => formatNoDate(value),
   unit: (value) => (!value || value === "st" ? "stk" : value),
-  detailsRows: 6,
   invoice: "Faktura",
   creditNote: "Kreditnota",
   invoiceDate: "Fakturadato",
@@ -512,18 +569,22 @@ export function buildSummaryBand(
   // Per-rate VAT breakdown line, e.g. "Moms 25% 345,00 (1 380,00)" — in Norway
   // "Mva 25 % 345,00 (1 380,00)": each rate's VAT and base summed separately
   // (bokføringsforskriften § 5-1-5).
+  // One line per rate: "Moms 25% 345,00" with the base "(1 380,00)" after it
+  // (wraps under it in the narrow column, as on the reference).
   const vatBreakdown = isReverseVAT
     ? "Omvänd skattskyldighet"
     : vatGroups
         .map((group) =>
           L.no
-            ? `${L.vatLine} ${group.rate}&nbsp;% ${L.amount(group.amount)} (${L.amount(group.base)})`
-            : `Moms ${group.rate}% ${formatInvoiceAmount(group.amount)} (${formatInvoiceAmount(group.base)})`,
+            ? `<span class="nowrap">${L.vatLine} ${group.rate}&nbsp;% ${L.amount(group.amount)}</span> <span class="nowrap">(${L.amount(group.base)})</span>`
+            : `<span class="nowrap">Moms ${group.rate}% ${formatInvoiceAmount(group.amount)}</span> <span class="nowrap">(${formatInvoiceAmount(group.base)})</span>`,
         )
-        .join("&nbsp;&nbsp;");
+        .join("<br>");
 
+  // Each payment detail stays on one line; the line breaks between them.
+  const part = (html: string) => `<span class="pay">${html}</span>`;
   const ibanPart = footer.iban
-    ? `<b>IBAN</b> ${text(footer.iban)}${footer.bic ? `&nbsp;&nbsp;<b>BIC</b> ${text(footer.bic)}` : ""}`
+    ? `${part(`<b>IBAN</b> ${text(footer.iban)}`)}${footer.bic ? ` ${part(`<b>BIC</b> ${text(footer.bic)}`)}` : ""}`
     : "";
   // Norway: kontonummer + KID are what the payer types into the nettbank.
   // A credit note is not paid by the customer: no payment line at all.
@@ -531,19 +592,22 @@ export function buildSummaryBand(
     L.no && !data.creditOfNumber
       ? [
           footer.kontonummer
-            ? `<b>Kontonr.</b> ${text(formatKontonummer(footer.kontonummer))}`
+            ? part(
+                `<b>Kontonr.</b> ${text(formatKontonummer(footer.kontonummer))}`,
+              )
             : "",
-          data.kid ? `<b>KID</b> ${text(data.kid)}` : "",
+          data.kid ? part(`<b>KID</b> ${text(data.kid)}`) : "",
           ibanPart,
         ].filter(Boolean)
       : [];
   const bankLine = L.no
     ? noPayParts.length
-      ? `<span class="bank">${noPayParts.join("&nbsp;&nbsp;")}</span>`
+      ? `<span class="bank">${noPayParts.join(" ")}</span>`
       : "<span></span>"
     : footer.iban
       ? `<span class="bank">${ibanPart}</span>`
       : "<span></span>";
+  const hasBankLine = bankLine !== "<span></span>";
 
   // Optional note lines (reverse VAT / ROT) sit above the totals band.
   const notes: string[] = [];
@@ -589,7 +653,7 @@ export function buildSummaryBand(
                     <div class="val att-val">${L.no && currency === "NOK" ? "kr" : text(currency)} ${L.amount(roundedTotal)}</div>
                   </div>
                 </div>
-                <div class="invoice-summary__vat">
+                <div class="invoice-summary__vat${hasBankLine ? "" : " invoice-summary__vat--full"}">
                   <span>${vatBreakdown}</span>
                   ${bankLine}
                 </div>
@@ -598,35 +662,14 @@ export function buildSummaryBand(
           </div>`;
 }
 
-// The band as the last row group of the line table (invoice: pinned to the
-// bottom of the page by the table's fixed height).
-export function buildSummary(
-  data: InvoicePdfData,
-  isReverseVAT: boolean,
-): string {
-  return `
-    <tfoot class="invoice-lines__footer">
-      <tr>
-        <td colspan="6" class="invoice-summary-cell">
-          ${buildSummaryBand(data, isReverseVAT)}
-        </td>
-      </tr>
-    </tfoot>
-  `;
-}
-
-// Line table: borderless, horizontal rules only. The invoice gives it a fixed
-// height plus a filler row (totals pinned to the page bottom); the offer lets
-// it flow with the text around it.
+// Line table: borderless, horizontal rules only. Rows have a fixed rhythm
+// (padding), the totals band is placed after the table by the caller.
 export function buildLinesTableHtml(
   L: InvoiceLocale,
   items: InvoicePdfItem[],
-  opts: { heightPx?: number; fillerRow?: string; summaryFooter?: string } = {},
 ): string {
-  const heightAttr = opts.heightPx ? ` style="height:${opts.heightPx}px;"` : "";
-
   return `
-    <table class="invoice-lines"${heightAttr}>
+    <table class="invoice-lines">
       <colgroup>
         <col style="width: 9%;" />
         <col style="width: 39%;" />
@@ -647,9 +690,7 @@ export function buildLinesTableHtml(
       </thead>
       <tbody>
         ${buildItemRows(items, L)}
-        ${opts.fillerRow || ""}
       </tbody>
-      ${opts.summaryFooter || ""}
     </table>
   `;
 }
@@ -663,7 +704,8 @@ export function buildFooter(footer: InvoicePdfCompanyFooter = {}): string {
       : footer.bankAccount
         ? "Företagskonto"
         : "";
-  const giroValue = footer.bankgiro || footer.plusgiro || footer.bankAccount || "";
+  const giroValue =
+    footer.bankgiro || footer.plusgiro || footer.bankAccount || "";
 
   return `
     <div class="invoice-footer">

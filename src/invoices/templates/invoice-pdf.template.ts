@@ -3,14 +3,19 @@
 // invoice has: its header rows and the fixed-height pagination.
 import {
   DOCUMENT_PDF_CSS,
+  FOOTER_BOX_PX,
+  HEADER_DETAILS_BOTTOM_PX,
+  HEADER_DETAILS_TOP_PX,
   InvoicePdfCompanyFooter,
   InvoicePdfData,
   InvoicePdfItem,
   buildFooter,
   buildLinesTableHtml,
   buildNoFooter,
-  buildSummary,
+  buildSummaryBand,
+  groupVatByRate,
   formatInvoiceAmount,
+  ROW_LINE_PX,
   localeFor,
   text,
 } from "../../common/pdf/document-pdf";
@@ -35,6 +40,49 @@ function paymentTermsDays(
   return `${days} ${daysWord}`;
 }
 
+// Detail rows under the top band: the customer's references (left) and ours
+// (right). The header is as tall as the longer list, never shorter than the
+// three rows of the reference layout.
+function detailRows(data: InvoicePdfData): { left: string[]; right: string[] } {
+  const L = localeFor(data);
+  const terms = paymentTermsDays(data.date, data.dueDate, L.days);
+  const left = [
+    // As on the invoices Geal sends today: customer no, their order no, and
+    // the customer's VAT number (Maria, 2026-09-23).
+    `<dt>${L.customerNo}</dt><dd>${text(data.customerNumber) || "&nbsp;"}</dd>`,
+    data.yourReference
+      ? `<dt>${L.yourRef}</dt><dd>${text(data.yourReference)}</dd>`
+      : "",
+    data.orderReference
+      ? `<dt>${L.yourOrder}</dt><dd>${text(data.orderReference)}</dd>`
+      : "",
+    data.vatNumber
+      ? `<dt>${L.yourVat}</dt><dd>${text(data.vatNumber)}</dd>`
+      : "",
+  ].filter(Boolean);
+  // Norway: the delivery date (bokføringsforskriften § 5-1-1 nr. 4) and place.
+  const right = [
+    `<dt>${L.ourRef}</dt><dd>${text(data.ourReference) || "&nbsp;"}</dd>`,
+    terms ? `<dt>${L.terms}</dt><dd>${text(terms)}</dd>` : "",
+    `<dt>${L.dueDate}</dt><dd class="nowrap">${text(L.date(data.dueDate)) || "&nbsp;"}</dd>`,
+    L.no && data.deliveryDate
+      ? `<dt>Leveringsdato</dt><dd class="nowrap">${text(L.date(data.deliveryDate))}</dd>`
+      : "",
+    L.no && data.deliveryPlace
+      ? `<dt>Leveringssted</dt><dd>${text(data.deliveryPlace)}</dd>`
+      : "",
+    data.lateInterest
+      ? `<dt>${L.lateInterest}</dt><dd>${text(data.lateInterest)}</dd>`
+      : "",
+  ].filter(Boolean);
+  return { left, right };
+}
+
+function detailRowCount(data: InvoicePdfData): number {
+  const { left, right } = detailRows(data);
+  return Math.max(3, left.length, right.length);
+}
+
 function buildHeader(
   data: InvoicePdfData,
   logoDataUrl: string,
@@ -44,60 +92,44 @@ function buildHeader(
   const L = localeFor(data);
   const logo = logoDataUrl ? `<img src="${logoDataUrl}" alt="" />` : "";
   const dateLabel = data.creditOfNumber ? L.creditDate : L.invoiceDate;
-  const terms = paymentTermsDays(data.date, data.dueDate, L.days);
   // Sweden always prints an OCR row (falls back to the invoice number). Norway
-  // prints KID only when the company uses one, plus the delivery date
-  // (bokføringsforskriften § 5-1-1 nr. 4).
+  // prints KID only when the company uses one.
   const paymentRefRow = L.no
     ? data.kid && !data.creditOfNumber
       ? `<dt>KID</dt><dd>${text(data.kid)}</dd>`
       : ""
     : `<dt>OCR</dt><dd>${text(data.ocr || data.invoiceNumber) || "&nbsp;"}</dd>`;
-  const deliveryRow = L.no
-    ? (data.deliveryDate
-        ? `<dt>Leveringsdato</dt><dd class="nowrap">${text(L.date(data.deliveryDate))}</dd>`
-        : "") +
-      (data.deliveryPlace
-        ? `<dt>Leveringssted</dt><dd style="white-space:normal">${text(data.deliveryPlace)}</dd>`
-        : "")
-    : "";
+  // «Kreditfakturadatum» is wider than the label column of the reference.
+  const wideMeta = Boolean(data.creditOfNumber) && !L.no;
+  const { left, right } = detailRows(data);
+  // Long labels (Ert VAT-nummer; the Norwegian set) get wider label columns.
+  const wideLeft = L.no
+    ? Boolean(data.orderReference || data.vatNumber)
+    : Boolean(data.vatNumber);
+  const wideRight = L.no;
 
   return `
-    <header class="invoice-header">
-      <!-- Top band: logo (left half) | title, meta, recipient (right column) -->
-      <div class="invoice-header__top">
-        <div class="invoice-header__logo">${logo}</div>
-        <div>
-          <div class="invoice-header__title">${data.creditOfNumber ? L.creditNote : L.invoice}</div>
-          <dl class="invoice-header__meta">
-            <dt>${dateLabel}</dt><dd>${text(L.date(data.date)) || "&nbsp;"}</dd>
-            <dt>${L.invoiceNo}</dt><dd>${text(data.invoiceNumber) || "&nbsp;"}</dd>
-            ${data.creditOfNumber ? `<dt>${L.creditOf}</dt><dd>${text(data.creditOfNumber)}</dd>` : ""}
-            ${paymentRefRow}
-          </dl>
-          <div class="invoice-header__recipient">
-            ${text(data.companyName) || "&nbsp;"}<br>
-            ${text(data.address) || "&nbsp;"}<br>
-            ${text(data.postalCode) || "&nbsp;"}
-          </div>
-        </div>
-        <div class="invoice-header__sida">${L.page} ${pageIndex + 1}(${pageCount})</div>
+    <header class="invoice-header${wideMeta ? " invoice-header--wide-meta" : ""}">
+      <div class="invoice-header__logo">${logo}</div>
+      <div class="invoice-header__sida">${L.page} ${pageIndex + 1}(${pageCount})</div>
+      <div class="invoice-header__title">${data.creditOfNumber ? L.creditNote : L.invoice}</div>
+      <div class="invoice-header__recipient">
+        ${text(data.companyName) || "&nbsp;"}<br>
+        ${text(data.address) || "&nbsp;"}<br>
+        ${text(data.postalCode) || "&nbsp;"}
       </div>
-      <!-- Detail row: customer refs | our refs, top-aligned -->
+      <dl class="invoice-header__meta${wideMeta ? " invoice-header__meta--wide" : ""}">
+        <dt>${dateLabel}</dt><dd>${text(L.date(data.date)) || "&nbsp;"}</dd>
+        <dt>${L.invoiceNo}</dt><dd>${text(data.invoiceNumber) || "&nbsp;"}</dd>
+        ${data.creditOfNumber ? `<dt>${L.creditOf}</dt><dd>${text(data.creditOfNumber)}</dd>` : ""}
+        ${paymentRefRow}
+      </dl>
       <div class="invoice-header__details">
-        <dl>
-          <!-- As on the invoices Geal sends today: customer no, their order no,
-               and the customer's VAT number (Maria, 2026-09-23). -->
-          <dt>${L.customerNo}</dt><dd>${text(data.customerNumber) || "&nbsp;"}</dd>
-          ${data.yourReference ? `<dt>${L.yourRef}</dt><dd>${text(data.yourReference)}</dd>` : ""}
-          ${data.orderReference ? `<dt>${L.yourOrder}</dt><dd>${text(data.orderReference)}</dd>` : ""}
-          ${data.vatNumber ? `<dt>${L.yourVat}</dt><dd>${text(data.vatNumber)}</dd>` : ""}
+        <dl${wideLeft ? ' class="wide-labels"' : ""}>
+          ${left.join("\n          ")}
         </dl>
-        <dl>
-          <dt>${L.ourRef}</dt><dd>${text(data.ourReference) || "&nbsp;"}</dd>
-          ${terms ? `<dt>${L.terms}</dt><dd>${text(terms)}</dd>` : ""}
-          <dt>${L.dueDate}</dt><dd class="nowrap">${text(L.date(data.dueDate)) || "&nbsp;"}</dd>${deliveryRow}
-          ${data.lateInterest ? `<dt>${L.lateInterest}</dt><dd>${text(data.lateInterest)}</dd>` : ""}
+        <dl${wideRight ? ' class="wide-labels"' : ""}>
+          ${right.join("\n          ")}
         </dl>
       </div>
     </header>
@@ -109,61 +141,48 @@ const A4_PAGE_HEIGHT_PX = Math.floor(297 * MM_TO_PX);
 const BODY_FONT_SIZE_PX = 13;
 const BODY_LINE_HEIGHT = 1.4;
 const BODY_LINE_HEIGHT_PX = BODY_FONT_SIZE_PX * BODY_LINE_HEIGHT;
-const TABLE_CELL_VERTICAL_PADDING_PX = 22;
+const TABLE_CELL_VERTICAL_PADDING_PX = 24.4; // 14 + 10.4
 const TABLE_ROW_HEIGHT_PX = Math.ceil(
   BODY_LINE_HEIGHT_PX + TABLE_CELL_VERTICAL_PADDING_PX,
 );
-// Header row uses 8+9 padding and two 1px rules.
-const TABLE_HEADER_HEIGHT_PX = Math.ceil(BODY_LINE_HEIGHT_PX + 17 + 2);
+// Header row uses 8+10 padding and two 1px rules.
+const TABLE_HEADER_HEIGHT_PX = Math.ceil(BODY_LINE_HEIGHT_PX + 18 + 2);
 const REVERSE_VAT_NOTICE_HEIGHT_PX = Math.ceil(BODY_LINE_HEIGHT_PX + 12);
 
-// Header block: logo top band + bottom detail row, fixed min-height so the detail
-// blocks pin near the base of the header (mirrors the reference).
-const HEADER_PAGE_TOP_PADDING_PX = Math.ceil(14 * MM_TO_PX);
-const HEADER_TOP_BAND_PX = 180; // logo | title, meta, recipient (stacked)
-const HEADER_DETAILS_GAP_PX = 80; // margin above the detail row (as on Faktura 65)
-const HEADER_BOTTOM_MARGIN_PX = 14;
-// The detail row holds 4 lines in Sweden; Norway adds Leveringsdato (5).
+// Header block: 14mm page margin, the top band (logo | title + recipient |
+// meta), then the detail rows and the gap down to the table rule.
+const HEADER_PAGE_TOP_PADDING_PX = 14 * MM_TO_PX;
 const invoiceHeaderHeightPx = (detailsRows: number) =>
   Math.ceil(
     HEADER_PAGE_TOP_PADDING_PX +
-      HEADER_TOP_BAND_PX +
-      HEADER_DETAILS_GAP_PX +
-      detailsRows * (BODY_LINE_HEIGHT_PX + 3) +
-      HEADER_BOTTOM_MARGIN_PX,
+      HEADER_DETAILS_TOP_PX +
+      detailsRows * ROW_LINE_PX +
+      HEADER_DETAILS_BOTTOM_PX,
   );
 
-// Footer: top border/margin + up to 4 text lines (Adress column) + bottom padding.
-const FOOTER_LINE_COUNT = 4;
-const FOOTER_MARGIN_TOP_PX = 16;
-const FOOTER_TOP_PADDING_PX = 10;
-const FOOTER_BOTTOM_PADDING_PX = Math.ceil(8 * MM_TO_PX);
-const INVOICE_FOOTER_HEIGHT_PX = Math.ceil(
-  FOOTER_MARGIN_TOP_PX +
-    FOOTER_TOP_PADDING_PX +
-    FOOTER_BOTTOM_PADDING_PX +
-    FOOTER_LINE_COUNT * BODY_LINE_HEIGHT_PX,
-);
-
-const invoiceTableHeightPx = (data: InvoicePdfData) =>
+const invoiceBodyHeightPx = (data: InvoicePdfData) =>
   Math.max(
     TABLE_ROW_HEIGHT_PX,
     A4_PAGE_HEIGHT_PX -
-      invoiceHeaderHeightPx(localeFor(data).detailsRows) -
-      INVOICE_FOOTER_HEIGHT_PX,
+      invoiceHeaderHeightPx(detailRowCount(data)) -
+      FOOTER_BOX_PX,
   );
 
 function calculateSummaryHeightPx(
   data: InvoicePdfData,
   isReverseVAT: boolean,
 ): number {
-  // Note line (optional) + body. The body is the totals band (~44px) + VAT/bank
-  // line (~24px) stacked, sitting beside the payment QR (96px + caption) when
+  // Note line (optional) + body. The body is the totals band (~65px) + VAT/bank
+  // lines (~47px) stacked, sitting beside the payment QR (96px + caption) when
   // present — so the body height is the taller of the two.
   const noteLines = (isReverseVAT ? 1 : 0) + (data.rotEnabled ? 1 : 0);
   const noteHeight = noteLines ? noteLines * BODY_LINE_HEIGHT_PX + 8 : 0;
-  const totalsBand = 44;
-  const vatLine = 24;
+  const totalsBand = 65;
+  // Two lines per VAT rate (amount, then the base) in the narrow column.
+  const rates = isReverseVAT
+    ? 1
+    : Math.max(1, groupVatByRate(data.items || []).length);
+  const vatLine = 9 + rates * 2 * 19;
   const qrHeight = data.qrDataUrl ? 96 + 16 : 0;
   const bodyHeight = Math.max(totalsBand + vatLine, qrHeight);
   return Math.ceil(noteHeight + bodyHeight + 8);
@@ -192,27 +211,8 @@ function calculateItemsCapacity(
     isReverseVAT,
   );
   return Math.floor(
-    Math.max(0, invoiceTableHeightPx(data) - reservedHeight) /
+    Math.max(0, invoiceBodyHeightPx(data) - reservedHeight) /
       TABLE_ROW_HEIGHT_PX,
-  );
-}
-
-function calculateFillerHeightPx(
-  data: InvoicePdfData,
-  itemCount: number,
-  showSummary: boolean,
-  isReverseVAT: boolean,
-): number {
-  const reservedHeight = calculateReservedTableHeightPx(
-    data,
-    showSummary,
-    isReverseVAT,
-  );
-  return Math.max(
-    0,
-    invoiceTableHeightPx(data) -
-      reservedHeight -
-      itemCount * TABLE_ROW_HEIGHT_PX,
   );
 }
 
@@ -263,30 +263,17 @@ function paginateInvoiceItemsByCount(data: InvoicePdfData): Array<{
   return pages;
 }
 
+// Line table, then (last page) the totals band pinned above the footer.
 function buildLinesTable(
   data: InvoicePdfData,
   items: InvoicePdfItem[],
   showSummary: boolean,
   isReverseVAT: boolean,
 ): string {
-  const fillerHeightPx = calculateFillerHeightPx(
-    data,
-    items.length,
-    showSummary,
-    isReverseVAT,
-  );
-  const fillerRow =
-    fillerHeightPx > 0
-      ? `<tr class="invoice-lines__filler" style="height:${fillerHeightPx}px;"><td colspan="6"></td></tr>`
-      : "";
-  const summaryFooter = showSummary ? buildSummary(data, isReverseVAT) : "";
-  const L = localeFor(data);
-
-  return buildLinesTableHtml(L, items, {
-    heightPx: invoiceTableHeightPx(data),
-    fillerRow,
-    summaryFooter,
-  });
+  const summary = showSummary
+    ? `<div class="invoice-summary-pin">${buildSummaryBand(data, isReverseVAT)}</div>`
+    : "";
+  return `${buildLinesTableHtml(localeFor(data), items)}${summary}`;
 }
 
 function buildInvoicePdfPage(
