@@ -177,7 +177,7 @@ body {
 .invoice-header__meta dt { margin: 0; white-space: nowrap; }
 .invoice-header__meta dd { margin: 0; white-space: nowrap; }
 
-.invoice-header__details { display: grid; grid-template-columns: 465px 1fr; align-items: start; }
+.invoice-header__details { display: grid; grid-template-columns: 465px minmax(0, 1fr); align-items: start; }
 .invoice-header__details dl {
   display: grid;
   line-height: ${ROW_LINE_PX}px;
@@ -191,9 +191,10 @@ body {
 .invoice-header__details dl.wide-labels:last-child { grid-template-columns: 128px 1fr; }
 .invoice-header__details dt { margin: 0; }
 .invoice-header__details dd { margin: 0; white-space: nowrap; }
-/* Our references: a name longer than the column runs on into the page margin
-   (up to 130px wide) before it wraps, so «Alexander Gerhard» stays on one line. */
-.invoice-header__details dl:last-child dd { white-space: normal; width: max-content; max-width: 130px; }
+/* Our references: the block starts on the mock's column; a longer value grows the
+   block to the LEFT (justify-self:end + min-width = column) so it never runs into
+   the right page margin. */
+.invoice-header__details dl:last-child { justify-self: end; justify-self: unsafe end; width: max-content; min-width: 100%; }
 
 /* ---- Line items: borderless, horizontal rules only ---- */
 .invoice-lines {
