@@ -84,7 +84,9 @@ export class PayrollService {
     const [company, worker, sameYear] = await Promise.all([
       this.companyModel
         .findById(run.companyId)
-        .select("name orgNumber address city phone email website logoUrl")
+        .select(
+          "name orgNumber address city phone email website logoUrl country vatNumber",
+        )
         .lean()
         .exec(),
       this.userModel
@@ -126,6 +128,8 @@ export class PayrollService {
       phone: company?.phone,
       email: company?.email,
       website: company?.website,
+      country: company?.country,
+      vatNumber: company?.vatNumber,
       logoDataUrl: await logoDataUrl(company?.logoUrl),
       employeeNo: worker?.payrollEmployeeId || "",
       payDate,

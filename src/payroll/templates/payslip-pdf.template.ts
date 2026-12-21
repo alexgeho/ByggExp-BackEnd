@@ -48,6 +48,8 @@ export type PayslipData = {
   phone?: string;
   email?: string;
   website?: string;
+  country?: string;
+  vatNumber?: string;
   logoDataUrl?: string;
   employeeNo?: string;
   payDate?: string;
@@ -77,7 +79,7 @@ function esc(value?: string | number | null): string {
 }
 
 const ITEM_LABELS: Record<string, string> = {
-  normal: "Arbetad tid",
+  normal: "Timlön",
   overtime: "Övertid",
   ob: "OB",
   monthly: "Månadslön",
@@ -141,9 +143,9 @@ function specRows(l: PayslipLine): string {
     price: string,
     sum: number | undefined,
   ) =>
-    `<tr><td>${esc(name)}</td><td>${esc(from)}</td><td>${esc(to)}</td><td class="r">${qty}</td><td>${esc(unit)}</td><td class="r">${price}</td><td class="r">${money(sum)}</td></tr>`;
+    `<tr><td>${esc(name)}${from || to ? ` <span class="dates">${esc(from)}${to && to !== from ? ` – ${esc(to)}` : ""}</span>` : ""}</td><td class="r">${qty}</td><td>${esc(unit)}</td><td class="r">${price}</td><td class="r">${money(sum)}</td></tr>`;
   if (!l.items?.length) {
-    const name = `Arbetad tid${l.hourType && l.hourType !== "normal" ? ` (${l.hourType})` : ""}`;
+    const name = `Timlön${l.hourType && l.hourType !== "normal" ? ` (${l.hourType})` : ""}`;
     return row(
       name,
       "",
@@ -192,25 +194,50 @@ function specRows(l: PayslipLine): string {
     .join("\n      ");
 }
 
-// Lönespecifikation laid out like Fortnox' (owner 14.12): logo and title,
-// employee and dates, one table of rows, then a three-column summary
-// (skatt & avgift · semester · att utbetala) and the company footer.
+// Lönespecifikation as the owner approved on 2026-12-08 (sample
+// lonespec_NY_Ingus_Zarins.pdf, «Timlön», no grey line under the rows) and
+// asked for again on 2026-12-21: logo, title «Lön för november 2026», meta
+// left + name right, one table, SKATT · ACKUMULERAT · grey pay box, a note on
+// the employer fee, company footer.
 export function buildPayslipHtml(data: PayslipData): string {
   const l = data.line;
-  const feeBase = isNum(l.feeBasis) ? l.feeBasis : Number(l.amount) || 0;
+  const gross = Number(l.amount) || 0;
+  const tax = Number(l.tax) || 0;
+  const feeBase = isNum(l.feeBasis) ? l.feeBasis : gross;
   const employerRate = isNum(l.employerRate)
     ? l.employerRate
     : Number(data.employerRate) || 0;
   const employerFee = isNum(l.employerFee)
     ? l.employerFee
     : feeBase * (employerRate / 100);
+  // A youth-reduced fee above the monthly cap mixes two rates — no single %.
+  const feeRate =
+    round2(Math.trunc(feeBase) * (employerRate / 100)) ===
+      round2(employerFee) ||
+    round2(feeBase * (employerRate / 100)) === round2(employerFee)
+      ? `${money(employerRate)} %`
+      : "";
   const tableTax = isNum(l.taxTable) && isNum(l.taxColumn);
-  const kv = (k: string, v: string) =>
-    `<div class="k">${esc(k)}</div><div class="v">${v}</div>`;
+  const taxShort = tableTax
+    ? `${l.taxTable}:${l.taxColumn}`
+    : isNum(l.taxPercent)
+      ? `${money(l.taxPercent)} %`
+      : "—";
+  const m = /^(\d{4})-(\d{2})/.exec(String(data.periodFrom || ""));
+  const period = m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
+  const payDate = data.payDate || data.periodTo || "";
+  const year = String(payDate).slice(0, 4);
   const taxFreeAndNet = round2(
     (Number(l.taxFree) || 0) + (Number(l.netDeductions) || 0),
   );
-  const payDate = data.payDate || data.periodTo || "";
+  const kv = (k: string, v: string) =>
+    `<tr><td>${esc(k)}</td><td class="r">${v}</td></tr>`;
+  const cityLine = [
+    data.city,
+    !data.country || data.country === "SE" ? "Sverige" : data.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return `<!DOCTYPE html>
 <html lang="sv">
@@ -220,29 +247,42 @@ export function buildPayslipHtml(data: PayslipData): string {
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; }
-    body { font-family: Helvetica, Arial, sans-serif; color: #1f2933; margin: 0; font-size: 11.5px; }
-    .page { width: 210mm; height: 297mm; padding: 16mm 15mm 12mm; display: flex; flex-direction: column; }
-    .top { display: flex; justify-content: space-between; align-items: flex-start; }
-    .logo { max-width: 60mm; max-height: 24mm; }
-    .company { font-size: 16px; font-weight: bold; }
-    .right { width: 82mm; }
-    .title { font-size: 22px; font-weight: bold; }
-    .sub { color: #3e4c59; margin-top: 2px; }
-    .who { margin-top: 12mm; font-size: 13px; }
-    .meta { display: flex; justify-content: space-between; margin-top: 10mm; }
-    .grid { display: grid; grid-template-columns: auto auto; column-gap: 14px; row-gap: 3px; align-content: start; }
-    .grid .v { text-align: right; font-variant-numeric: tabular-nums; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8mm; }
-    th { text-align: left; font-weight: 600; padding: 5px 4px; border-top: 1.5px solid #1f2933; border-bottom: 1.5px solid #1f2933; }
-    td { padding: 5px 4px; }
+    body { font-family: Helvetica, Arial, sans-serif; color: #1f2933; margin: 0; font-size: 12px; }
+    .page { width: 210mm; height: 297mm; padding: 16mm 16mm 12mm; margin: 0 auto; display: flex; flex-direction: column; }
     .r { text-align: right; font-variant-numeric: tabular-nums; }
-    .fill { flex: 1; }
-    .msg { margin-bottom: 8px; color: #3e4c59; }
-    .sum { border-top: 1.5px solid #1f2933; padding-top: 8px; display: grid; grid-template-columns: 1.15fr 0.85fr 1.1fr; gap: 9mm; }
-    .pay .k.big { font-size: 13px; font-weight: bold; margin-top: 8px; }
-    .pay .v.big { font-size: 15px; font-weight: bold; margin-top: 7px; }
-    .foot { border-top: 1.5px solid #1f2933; margin-top: 10px; padding-top: 6px; display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 6mm; font-size: 10px; line-height: 1.45; color: #3e4c59; }
-    .foot b { color: #1f2933; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; min-height: 30mm; }
+    .logo { max-width: 62mm; max-height: 26mm; object-fit: contain; }
+    .logo-text { font-size: 20px; font-weight: bold; }
+    .doc { text-align: right; }
+    .doc h1 { font-size: 22px; margin: 0 0 3px; letter-spacing: 0.01em; }
+    .doc .sub { font-size: 13px; color: #52606d; }
+    .mid { display: flex; justify-content: space-between; margin-top: 10mm; }
+    .meta { border-collapse: collapse; }
+    .meta td { padding: 2px 14px 2px 0; }
+    .meta td:first-child { color: #52606d; }
+    .meta td.r { text-align: left; }
+    .to { width: 80mm; padding-top: 2px; }
+    .to .name { font-size: 15px; font-weight: bold; }
+    .lines { width: 100%; border-collapse: collapse; margin-top: 10mm; }
+    .lines th { text-align: left; font-weight: normal; color: #52606d; padding: 6px 6px; border-top: 1.5px solid #1f2933; border-bottom: 1px solid #1f2933; }
+    .lines th.r { text-align: right; }
+    .lines td { padding: 6px 6px; }
+    .lines .dates { color: #7b8794; font-size: 10.5px; }
+    .spacer { flex: 1; }
+    .msg { margin-bottom: 8px; }
+    .boxes { display: flex; gap: 6mm; border-top: 1.5px solid #1f2933; padding-top: 8px; }
+    .box { flex: 1; }
+    .box h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: #52606d; margin: 0 0 4px; font-weight: bold; }
+    .box table { width: 100%; border-collapse: collapse; }
+    .box td { padding: 2px 0; }
+    .pay { flex: 1.1; background: #f1f3f5; padding: 8px 10px; }
+    .pay .net { margin-top: 8px; padding-top: 8px; border-top: 1px solid #9aa5b1; display: flex; justify-content: space-between; align-items: baseline; }
+    .pay .net span:first-child { font-weight: bold; letter-spacing: 0.04em; }
+    .pay .net span:last-child { font-size: 18px; font-weight: bold; }
+    .note { margin-top: 8px; font-size: 10px; color: #7b8794; }
+    .foot { display: flex; justify-content: space-between; gap: 6mm; margin-top: 8px; padding-top: 6px; border-top: 1px solid #9aa5b1; font-size: 10px; color: #3e4c59; }
+    .foot div { flex: 1; }
+    .foot b { display: block; color: #52606d; font-weight: normal; margin-bottom: 1px; }
   </style>
 </head>
 <body>
@@ -251,51 +291,77 @@ export function buildPayslipHtml(data: PayslipData): string {
       <div>${
         data.logoDataUrl
           ? `<img class="logo" src="${data.logoDataUrl}" alt="" />`
-          : `<div class="company">${esc(data.companyName)}</div>`
+          : `<div class="logo-text">${esc(data.companyName)}</div>`
       }</div>
-      <div class="right">
-        <div class="title">Lönespecifikation</div>
-        <div class="sub">${esc(periodTitle(data.periodFrom))}</div>
-        <div class="who">${esc(l.name) || "—"}</div>
+      <div class="doc">
+        <h1>Lönespecifikation</h1>
+        ${period ? `<div class="sub">Lön för ${esc(period)}</div>` : ""}
       </div>
     </div>
 
-    <div class="meta">
-      <div class="grid" style="width:70mm">${kv("Anställningsnr", esc(data.employeeNo) || "—")}</div>
-      <div class="grid right">${kv("Utbetalningsdag", esc(payDate))}${kv("Löneperiod", `${esc(data.periodFrom)} – ${esc(data.periodTo)}`)}</div>
+    <div class="mid">
+      <table class="meta">
+        ${data.employeeNo ? kv("Anställningsnr", esc(data.employeeNo)) : ""}
+        ${kv("Utbetalningsdag", esc(payDate))}
+        ${kv("Löneperiod", data.periodFrom && data.periodTo ? `${esc(data.periodFrom)} – ${esc(data.periodTo)}` : "")}
+      </table>
+      <div class="to">
+        <div class="name">${esc(l.name) || "—"}</div>
+      </div>
     </div>
 
-    <table>
+    <table class="lines">
       <thead>
-        <tr><th style="width:38%">Benämning</th><th style="width:12%">Från datum</th><th style="width:12%">Till datum</th><th class="r" style="width:9%">Antal</th><th style="width:7%">Enhet</th><th class="r" style="width:10%">À-pris</th><th class="r" style="width:12%">Summa</th></tr>
+        <tr><th>Benämning</th><th class="r">Antal</th><th>Enhet</th><th class="r">À-pris</th><th class="r">Belopp</th></tr>
       </thead>
       <tbody>
-      ${specRows(l)}
+        ${specRows(l)}
       </tbody>
     </table>
 
-    <div class="fill"></div>
+    <div class="spacer"></div>
     ${l.message ? `<div class="msg">${esc(l.message)}</div>` : ""}
 
-    <div class="sum">
-      <div class="grid">${
-        tableTax
-          ? kv("Skattetabell", `${l.taxTable}:${l.taxColumn}`)
-          : kv("Skatt", isNum(l.taxPercent) ? `${money(l.taxPercent)} %` : "—")
-      }${kv("Arbetsgivaravgift %", money(employerRate))}${kv("Arbetsgivaravgift", money(employerFee))}${kv("Ack. bruttolön", money(data.ytdGross ?? l.amount))}${kv("Ack. preliminärskatt", money(-(data.ytdTax ?? l.tax ?? 0)))}</div>
-      <div class="grid">${kv("Semesterdagar", "")}${kv("Betalda", "0")}${kv("Sparade", "0")}</div>
-      <div class="grid pay">${kv("Bruttolön", money(l.amount))}${
-        l.benefits ? kv("Förmåner", money(l.benefits)) : ""
-      }${kv("Preliminärskatt", money(-(Number(l.tax) || 0)))}${kv(
-        "Skattefria utlägg/avdrag",
-        money(taxFreeAndNet),
-      )}${l.rounding ? kv("Öresavrundning", money(l.rounding)) : ""}<div class="k big">ATT UTBETALA</div><div class="v big">${money(l.net)}</div></div>
+    <div class="boxes">
+      <div class="box">
+        <h3>Skatt</h3>
+        <table>
+          ${kv(tableTax ? "Skattetabell" : "Skattesats", esc(taxShort))}
+          ${kv("Skattegrundande belopp", money(gross + (Number(l.benefits) || 0)))}
+          ${kv("Preliminär skatt", money(-tax))}
+        </table>
+      </div>
+      <div class="box">
+        <h3>Ackumulerat ${esc(year)}</h3>
+        <table>
+          ${kv("Bruttolön", money(data.ytdGross ?? gross))}
+          ${kv("Preliminär skatt", money(-(data.ytdTax ?? tax)))}
+        </table>
+      </div>
+      <div class="box pay">
+        <table>
+          ${kv("Bruttolön", money(gross))}
+          ${l.benefits ? kv("Förmåner", money(l.benefits)) : ""}
+          ${kv("Preliminär skatt", money(-tax))}
+          ${taxFreeAndNet ? kv("Skattefria utlägg/avdrag", money(taxFreeAndNet)) : ""}
+        </table>
+        <div class="net"><span>ATT UTBETALA</span><span>${money(l.net)} kr</span></div>
+      </div>
+    </div>
+    <div class="note">
+      ${esc(payslipTaxLabel(l, data.taxRate))}.
+      Arbetsgivaravgift${feeRate ? ` ${feeRate}` : ""} (${money(employerFee)} kr) betalas av arbetsgivaren och dras inte från lönen.
     </div>
 
     <div class="foot">
-      <div><b>Adress</b><br>${esc(data.companyName)}${data.address ? `<br>${esc(data.address)}` : ""}${data.city ? `<br>${esc(data.city)}` : ""}</div>
-      <div><b>Kontakt</b>${data.phone ? `<br>Tel ${esc(data.phone)}` : ""}${data.email ? `<br>${esc(data.email)}` : ""}${data.website ? `<br>${esc(data.website)}` : ""}</div>
-      <div style="text-align:right"><b>Organisationsnr</b><br>${esc(data.orgNumber) || "—"}</div>
+      <div><b>Adress</b>${esc(data.companyName)}${data.address ? `<br />${esc(data.address)}` : ""}${cityLine ? `<br />${esc(cityLine)}` : ""}</div>
+      <div><b>Kontakt</b>${
+        [data.phone, data.email, data.website]
+          .filter(Boolean)
+          .map((x) => esc(x))
+          .join("<br />") || "—"
+      }</div>
+      <div class="r"><b>Organisationsnr</b>${esc(data.orgNumber) || "—"}${data.vatNumber ? `<br /><b style="margin-top:3px">Momsreg.nr</b>${esc(data.vatNumber)}` : ""}</div>
     </div>
   </main>
 </body>

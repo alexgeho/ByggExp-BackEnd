@@ -479,11 +479,11 @@ describe("PayrollService manual runs", () => {
     expect(html).toContain("35");
     const monthly = buildPayslipHtml({ line: run.lines[1] });
     expect(monthly).toContain("Månadslön");
-    // Old runs without rows keep the single "Arbetad tid" row.
+    // Old runs without rows keep the single "Timlön" row (owner 08.12).
     const old = buildPayslipHtml({
       line: { hours: 10, rate: 200, multiplier: 1, amount: 2000 },
     });
-    expect(old.match(/Arbetad tid/g)).toHaveLength(1);
+    expect(old.match(/Timlön/g)).toHaveLength(1);
     expect(old).not.toContain("Övertid");
   });
 });
