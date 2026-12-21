@@ -430,7 +430,11 @@ export class PayrollService {
         `Gross salary cannot be negative (${u.name})`,
       );
     }
-    const { tax: pctTax } = computeLineAmounts(t.tableBase, 1, 1, taxRate);
+    // Procentavdrag is whole kronor, rounded down, like Skatteverket's
+    // tables (owner 21.12: Juri 31 % of 33 640,87 = 10 428, not 10 428,67).
+    const pctTax = Math.floor(
+      computeLineAmounts(t.tableBase, 1, 1, taxRate).tax + 1e-9,
+    );
     const { tax: tableTax, ...taxBasis } = await this.taxFor(
       u,
       t.tableBase,

@@ -256,6 +256,29 @@ describe("PayrollService manual runs", () => {
     expect(run.totalEmployerCost).toBe(88051.4);
   });
 
+  it("takes procentavdrag in whole kronor, rounded down (Juri 31 %)", async () => {
+    const { service } = setup();
+    const run: any = await service.createManual(
+      {
+        ...dto,
+        taxRate: 31,
+        employees: [
+          {
+            userId: "u1",
+            items: [{ code: "11", quantity: 155.5, price: 216.34 }],
+          },
+        ],
+      },
+      admin,
+    );
+    // 33 640,87 × 31 % = 10 428,67 → 10 428; net 23 212,87 → 23 213.
+    expect(run.lines[0]).toMatchObject({
+      amount: 33640.87,
+      tax: 10428,
+      net: 23213,
+    });
+  });
+
   it("needs the payroll module, not shifts", async () => {
     await expect(
       setup({ plan: "projekt" }).service.createManual(dto, admin),
