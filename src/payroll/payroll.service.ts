@@ -91,7 +91,7 @@ export class PayrollService {
         .exec(),
       this.userModel
         .findOne({ _id: userId, companyId: run.companyId })
-        .select("payrollEmployeeId")
+        .select("payrollEmployeeId homeAddress")
         .lean()
         .exec(),
       this.payrollModel
@@ -132,6 +132,7 @@ export class PayrollService {
       vatNumber: company?.vatNumber,
       logoDataUrl: await logoDataUrl(company?.logoUrl),
       employeeNo: worker?.payrollEmployeeId || "",
+      employeeAddress: worker?.homeAddress || "",
       payDate,
       ytdGross: round2(ytdGross),
       ytdTax: round2(ytdTax),

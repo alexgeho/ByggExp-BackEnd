@@ -236,6 +236,12 @@ export class User {
   @Prop({ default: "" })
   personalNumber?: string;
 
+  // Home address for the lönespecifikation (owner 2026-12-21: the address
+  // goes under the employee's name). Free text, lines split by «\n»:
+  // «Domarebacken 16 lgh 1301\n145 57 Norsborg».
+  @Prop({ default: "" })
+  homeAddress?: string;
+
   // The worker's own car, for the körjournal (Skatteverket wants the
   // registration number on it) and the CO2 of business trips (g/km from the
   // registreringsbevis). Empty / null until the worker or an admin fills them.

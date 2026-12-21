@@ -75,6 +75,10 @@ export class CreateUserDto {
 
   @IsString()
   @IsOptional()
+  homeAddress?: string;
+
+  @IsString()
+  @IsOptional()
   carRegNumber?: string;
 
   @IsNumber()

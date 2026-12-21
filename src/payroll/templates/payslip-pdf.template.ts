@@ -52,6 +52,8 @@ export type PayslipData = {
   vatNumber?: string;
   logoDataUrl?: string;
   employeeNo?: string;
+  // Under the name (owner 21.12); lines split by «\n».
+  employeeAddress?: string;
   payDate?: string;
   // Ackumulerat i år, this payslip included.
   ytdGross?: number;
@@ -247,7 +249,7 @@ export function buildPayslipHtml(data: PayslipData): string {
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; }
-    body { font-family: Helvetica, Arial, sans-serif; color: #1f2933; margin: 0; font-size: 12px; }
+    body { font-family: Helvetica, Arial, sans-serif; color: #1f2933; margin: 0; font-size: 11.5px; }
     .page { width: 210mm; height: 297mm; padding: 16mm 16mm 12mm; margin: 0 auto; display: flex; flex-direction: column; }
     .r { text-align: right; font-variant-numeric: tabular-nums; }
     .top { display: flex; justify-content: space-between; align-items: flex-start; min-height: 30mm; }
@@ -263,6 +265,7 @@ export function buildPayslipHtml(data: PayslipData): string {
     .meta td.r { text-align: left; }
     .to { width: 80mm; padding-top: 2px; }
     .to .name { font-size: 15px; font-weight: bold; }
+    .to .addr { margin-top: 3px; line-height: 1.4; }
     .lines { width: 100%; border-collapse: collapse; margin-top: 10mm; }
     .lines th { text-align: left; font-weight: normal; color: #52606d; padding: 6px 6px; border-top: 1.5px solid #1f2933; border-bottom: 1px solid #1f2933; }
     .lines th.r { text-align: right; }
@@ -270,15 +273,17 @@ export function buildPayslipHtml(data: PayslipData): string {
     .lines .dates { color: #7b8794; font-size: 10.5px; }
     .spacer { flex: 1; }
     .msg { margin-bottom: 8px; }
-    .boxes { display: flex; gap: 6mm; border-top: 1.5px solid #1f2933; padding-top: 8px; }
+    .boxes { display: flex; gap: 5mm; border-top: 1.5px solid #1f2933; padding-top: 8px; }
     .box { flex: 1; }
     .box h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: #52606d; margin: 0 0 4px; font-weight: bold; }
     .box table { width: 100%; border-collapse: collapse; }
-    .box td { padding: 2px 0; }
-    .pay { flex: 1.1; background: #f1f3f5; padding: 8px 10px; }
+    .box td { padding: 2px 0; white-space: nowrap; }
+    .box td.r { padding-left: 8px; }
+    .pay { flex: 1.25; background: #f1f3f5; padding: 8px 10px; }
     .pay .net { margin-top: 8px; padding-top: 8px; border-top: 1px solid #9aa5b1; display: flex; justify-content: space-between; align-items: baseline; }
+    .pay .net span { white-space: nowrap; }
     .pay .net span:first-child { font-weight: bold; letter-spacing: 0.04em; }
-    .pay .net span:last-child { font-size: 18px; font-weight: bold; }
+    .pay .net span:last-child { font-size: 16px; font-weight: bold; }
     .note { margin-top: 8px; font-size: 10px; color: #7b8794; }
     .foot { display: flex; justify-content: space-between; gap: 6mm; margin-top: 8px; padding-top: 6px; border-top: 1px solid #9aa5b1; font-size: 10px; color: #3e4c59; }
     .foot div { flex: 1; }
@@ -306,7 +311,15 @@ export function buildPayslipHtml(data: PayslipData): string {
         ${kv("Löneperiod", data.periodFrom && data.periodTo ? `${esc(data.periodFrom)} – ${esc(data.periodTo)}` : "")}
       </table>
       <div class="to">
-        <div class="name">${esc(l.name) || "—"}</div>
+        <div class="name">${esc(l.name) || "—"}</div>${
+          data.employeeAddress
+            ? `<div class="addr">${String(data.employeeAddress)
+                .split(/\r?\n|,\s*(?=\d{3}\s?\d{2})/)
+                .map((x) => esc(x.trim()))
+                .filter(Boolean)
+                .join("<br />")}</div>`
+            : ""
+        }
       </div>
     </div>
 

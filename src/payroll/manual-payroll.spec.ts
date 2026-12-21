@@ -484,6 +484,12 @@ describe("PayrollService manual runs", () => {
       line: { hours: 10, rate: 200, multiplier: 1, amount: 2000 },
     });
     expect(old.match(/Timlön/g)).toHaveLength(1);
+    // The home address prints under the name (owner 21.12).
+    const withAddr = buildPayslipHtml({
+      employeeAddress: "Domarebacken 16 lgh 1301\n145 57 Norsborg",
+      line: { name: "Mykola Nechai", hours: 1, rate: 1, amount: 1 },
+    });
+    expect(withAddr).toContain("Domarebacken 16 lgh 1301<br />145 57 Norsborg");
     expect(old).not.toContain("Övertid");
   });
 });
