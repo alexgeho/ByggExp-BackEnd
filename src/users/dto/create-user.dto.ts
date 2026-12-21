@@ -18,8 +18,11 @@ import { Transform } from "class-transformer";
 import { UserRole } from "../schemas/user.schema";
 
 export class CreateUserDto {
+  // Optional (owner 21.12): a payroll-only employee needs no e-post. The
+  // controller then stores a placeholder on NO_EMAIL_DOMAIN that never gets
+  // mail (see mail.service).
+  @ValidateIf((dto) => dto.email != null && dto.email !== "")
   @IsEmail()
-  @IsNotEmpty()
   email: string;
 
   @ValidateIf((dto) => !dto.inviteViaEmail)

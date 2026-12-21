@@ -1,3 +1,5 @@
+import { randomBytes } from "crypto";
+import { placeholderEmail } from "./no-email";
 import {
   BadRequestException,
   ConflictException,
@@ -201,6 +203,19 @@ export class UsersController {
     }
 
     const role = createUserDto.role ?? UserRole.Worker;
+
+    // No e-post → a payroll-only employee: no invite, a random password and a
+    // placeholder login that never receives mail (owner 21.12).
+    if (!createUserDto.email?.trim()) {
+      if (createUserDto.inviteViaEmail) {
+        throw new BadRequestException(
+          "Ange en e-postadress för att skicka en inbjudan",
+        );
+      }
+      createUserDto.email = placeholderEmail();
+      createUserDto.inviteViaEmail = false;
+      createUserDto.password ||= randomBytes(18).toString("base64url");
+    }
 
     // A duplicate email otherwise surfaces as a raw Mongo E11000 → 500. Check
     // up front and return a clear conflict instead. Email is unique per company,

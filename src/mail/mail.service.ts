@@ -1,3 +1,4 @@
+import { isPlaceholderEmail } from "../users/no-email";
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model } from "mongoose";
@@ -94,6 +95,25 @@ export class MailService {
         secure: port === 465,
         auth: { user, pass },
       });
+      // Never mail the placeholder logins of employees without e-post.
+      const transport = this.transporter;
+      type SendOpts = Parameters<Transporter["sendMail"]>[0];
+      const realSend = transport.sendMail.bind(transport) as (
+        o: SendOpts,
+      ) => Promise<unknown>;
+      const skip = (opts: SendOpts): boolean => {
+        const to = [opts?.to ?? []]
+          .flat()
+          .map((x) => (typeof x === "string" ? x : String(x?.address ?? "")));
+        return to.length > 0 && to.every((x) => isPlaceholderEmail(x));
+      };
+      transport.sendMail = ((opts: SendOpts) => {
+        if (skip(opts)) {
+          this.logger.log("Skipped mail to an employee without e-post");
+          return Promise.resolve({ skipped: true });
+        }
+        return realSend(opts);
+      }) as Transporter["sendMail"];
     } else {
       this.logger.warn(
         "SMTP is not configured. Worker verification emails will be logged only.",
@@ -346,7 +366,11 @@ export class MailService {
     if (!this.notifyModel) return this.getEnvNotifyRecipients();
     const clean = [
       ...new Set(
-        (emails || []).map((e) => String(e || "").trim().toLowerCase()),
+        (emails || []).map((e) =>
+          String(e || "")
+            .trim()
+            .toLowerCase(),
+        ),
       ),
     ].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
     await this.notifyModel.updateOne(
