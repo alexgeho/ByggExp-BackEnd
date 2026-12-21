@@ -96,10 +96,13 @@ export function employerFeeFor(
   payDate: string,
   priorGross = 0,
 ): { rate: number; fee: number } {
-  const prior = Math.max(Number(priorGross) || 0, 0);
+  // Skatteverket takes the underlag in whole kronor (AGI ruta 011 drops öre),
+  // so the fee is figured on whole kronor too (owner 2026-12-21: 31 152,96 kr
+  // → 31 152 × 31,42 % = 9 787,96, not 9 788,26).
+  const prior = Math.trunc(Math.max(Number(priorGross) || 0, 0));
   const { rate } = rateFor(birthYear, payDate);
   const fee =
-    monthFee(prior + (Number(gross) || 0), birthYear, payDate) -
+    monthFee(prior + Math.trunc(Number(gross) || 0), birthYear, payDate) -
     monthFee(prior, birthYear, payDate);
   return { rate, fee: round2(fee) };
 }

@@ -134,3 +134,9 @@ describe("payslipTaxLabel", () => {
     );
   });
 });
+
+describe("employer fee on whole kronor (owner 2026-12-21)", () => {
+  it("drops öre before the 31,42 %: 31 152,96 kr → 9 787,96", () => {
+    expect(employerFeeFor(31152.96, 1980, "2026-12-23").fee).toBe(9787.96);
+  });
+});

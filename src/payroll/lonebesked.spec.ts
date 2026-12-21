@@ -68,9 +68,9 @@ describe("lönebesked (mockup: Ingus, november 2026)", () => {
     });
   });
 
-  it("pays out 33 088 kr with tabellskatt 8 458", () => {
+  it("pays out 33 089 kr with tabellskatt 8 458 (nearest krona, owner 21.12)", () => {
     const t = computeLonebesked(rows, ctx());
-    expect(payOut(t, 8458)).toEqual({ tax: 8958, net: 33088, rounding: -0.56 });
+    expect(payOut(t, 8458)).toEqual({ tax: 8958, net: 33089, rounding: 0.44 });
   });
 });
 
@@ -183,5 +183,12 @@ describe("lönebesked rules", () => {
       ctx({ year: 2025 }),
     );
     expect(t.rows.map((r) => r.amount)).toEqual([812, 290]);
+  });
+});
+
+describe("payOut nearest krona (owner 2026-12-21)", () => {
+  it("Mykola: 31 152,96 − 6 180 = 24 972,96 → 24 973", () => {
+    const t = { gross: 31152.96, oneTimeTax: 0, extraTax: 0, taxFree: 0, netDeductions: 0 } as any;
+    expect(payOut(t, 6180)).toEqual({ tax: 6180, net: 24973, rounding: 0.04 });
   });
 });

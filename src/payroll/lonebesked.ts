@@ -252,10 +252,11 @@ export function computeLonebesked(
 }
 
 // Pay out after tax: cash − all tax + skattefritt + avdrag, in whole kronor
-// rounded down (öresavrundning, as on the approved mockup: 33 088,56 → 33 088).
+// rounded to the NEAREST krona as Fortnox does (owner 2026-12-21 «четко, без
+// разницы»: 24 972,96 → 24 973, 33 088,56 → 33 089; was rounded down).
 export function payOut(t: LonebeskedTotals, tableTax: number) {
   const tax = round2(tableTax + t.oneTimeTax + t.extraTax);
   const exact = round2(t.gross - tax + t.taxFree + t.netDeductions);
-  const net = Math.floor(exact + 1e-9);
+  const net = Math.round(exact + 1e-9);
   return { tax, net, rounding: round2(net - exact) };
 }
