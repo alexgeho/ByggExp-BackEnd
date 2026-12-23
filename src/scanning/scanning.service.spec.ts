@@ -60,3 +60,32 @@ describe("ScanningService.normalizeImage", () => {
     );
   });
 });
+
+describe("ScanningService.parseJson", () => {
+  const service = new ScanningService() as unknown as {
+    parseJson(t: string): Record<string, unknown>;
+  };
+
+  it("reads a reply with // notes, a trailing comma and prose after it", () => {
+    const reply = `Here is the data:
+{
+  "supplierName": "Bolagsverket", // the authority
+  "ocr": "130246401728",
+  "bankgiro": "5050-3663", /* as printed */
+  "note": "a // inside a string stays",
+  "total": 7500,
+}
+Note: this is a decision {not an invoice}.`;
+    expect(service.parseJson(reply)).toEqual({
+      supplierName: "Bolagsverket",
+      ocr: "130246401728",
+      bankgiro: "5050-3663",
+      note: "a // inside a string stays",
+      total: 7500,
+    });
+  });
+
+  it("still reads a clean reply", () => {
+    expect(service.parseJson('{"total": 1}')).toEqual({ total: 1 });
+  });
+});

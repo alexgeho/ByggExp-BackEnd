@@ -117,7 +117,64 @@ Rules:
     if (start === -1 || end === -1) {
       throw new Error("No JSON object in model response");
     }
-    return JSON.parse(cleaned.slice(start, end + 1));
+    const body = cleaned.slice(start, end + 1);
+    try {
+      return JSON.parse(body);
+    } catch {
+      // The model sometimes copies the prompt's "// …" notes into its reply or
+      // leaves a trailing comma (owner 23.12, Bolagsverket letter) — drop both
+      // (outside strings) and parse again.
+      const clean = this.stripJsonNoise(cleaned.slice(start));
+      return JSON.parse(clean.slice(0, this.objectEnd(clean) + 1));
+    }
+  }
+
+  // Index of the "}" closing the object that starts at 0 (strings respected),
+  // so prose after the JSON — even with braces in it — is ignored.
+  private objectEnd(text: string): number {
+    let depth = 0;
+    let inString = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inString) {
+        if (c === "\\") i++;
+        else if (c === '"') inString = false;
+      } else if (c === '"') inString = true;
+      else if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) return i;
+    }
+    return text.length - 1;
+  }
+
+  private stripJsonNoise(text: string): string {
+    let out = "";
+    let inString = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inString) {
+        out += c;
+        if (c === "\\") {
+          out += text[i + 1] ?? "";
+          i++;
+        } else if (c === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (c === '"') {
+        inString = true;
+        out += c;
+      } else if (c === "/" && text[i + 1] === "/") {
+        while (i < text.length && text[i] !== "\n") i++;
+        out += "\n";
+      } else if (c === "/" && text[i + 1] === "*") {
+        const close = text.indexOf("*/", i + 2);
+        i = close === -1 ? text.length : close + 1;
+      } else {
+        out += c;
+      }
+    }
+    return out.replace(/,(\s*[}\]])/g, "$1");
   }
 
   // Keeps the provider's own reason (bad key, no credits, unknown model) so a
@@ -260,7 +317,9 @@ Rules:
     try {
       parsed = this.parseJson(text);
     } catch (error) {
-      this.logger.error("Failed to parse model output", error as Error);
+      this.logger.error(
+        `Failed to parse model output: ${(error as Error)?.message} — reply: ${text.slice(0, 1500)}`,
+      );
       throw new ServiceUnavailableException(
         "Could not read the document — please enter the details manually",
       );
