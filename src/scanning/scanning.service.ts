@@ -3,7 +3,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import convert from "heic-convert";
+import { imageToJpeg } from "../common/anthropic.client";
 import { PDFDocument } from "pdf-lib";
 
 export type ScannedDocument = {
@@ -47,8 +47,7 @@ export const MAX_SCAN_PDF_PAGES = 5;
 export class ScanningService {
   private readonly logger = new Logger(ScanningService.name);
   private readonly apiKey = process.env.ANTHROPIC_API_KEY || "";
-  private readonly model =
-    process.env.SCAN_MODEL || "claude-haiku-5-5";
+  private readonly model = process.env.SCAN_MODEL || "claude-haiku-5-5";
   private readonly apiUrl = "https://api.anthropic.com/v1/messages";
 
   get enabled(): boolean {
@@ -156,18 +155,29 @@ Rules:
     );
   }
 
-  private async normalizeHeic(
+  // Phone photos (incl. HEIC) are often 10–20 MB, over the vision API's 10 MB
+  // image limit ("image exceeds 10 MB maximum", owner 23.12). Every image is
+  // re-encoded as JPEG with the long side capped — the model downsizes to this
+  // anyway, so nothing readable is lost. PDFs are left untouched.
+  private async normalizeImage(
     buffer: Buffer,
     mimetype: string,
   ): Promise<{ buffer: Buffer; mimetype: string }> {
     const isHeic =
       /heic|heif/i.test(mimetype || "") || this.hasHeicSignature(buffer);
-    if (!isHeic) return { buffer, mimetype };
+    if (mimetype === "application/pdf" && !isHeic) return { buffer, mimetype };
     try {
-      const out = await convert({ buffer, format: "JPEG", quality: 0.9 });
-      return { buffer: Buffer.from(out), mimetype: "image/jpeg" };
+      const jpeg = await imageToJpeg(
+        buffer,
+        isHeic ? "image/heic" : mimetype,
+        2000,
+        85,
+      );
+      return { buffer: jpeg, mimetype: "image/jpeg" };
     } catch (error) {
-      this.logger.warn("HEIC conversion failed; sending original");
+      this.logger.warn(
+        `Image normalisation failed; sending original: ${(error as Error)?.message || error}`,
+      );
       return { buffer, mimetype };
     }
   }
@@ -205,7 +215,7 @@ Rules:
       );
     }
 
-    ({ buffer, mimetype } = await this.normalizeHeic(buffer, mimetype));
+    ({ buffer, mimetype } = await this.normalizeImage(buffer, mimetype));
     if (mimetype === "application/pdf") {
       buffer = await this.firstPdfPages(buffer);
     }
@@ -324,7 +334,7 @@ Rules:
       );
     }
 
-    ({ buffer, mimetype } = await this.normalizeHeic(buffer, mimetype));
+    ({ buffer, mimetype } = await this.normalizeImage(buffer, mimetype));
 
     const res = await fetch(this.apiUrl, {
       method: "POST",
