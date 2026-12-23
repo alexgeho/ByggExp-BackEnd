@@ -286,7 +286,7 @@ Rules:
       },
       body: JSON.stringify({
         model: this.model,
-        max_tokens: 1024,
+        max_tokens: 4096,
         messages: [
           {
             role: "user",
@@ -307,6 +307,7 @@ Rules:
 
     const data = (await res.json()) as {
       content?: { type: string; text?: string }[];
+      stop_reason?: string;
     };
     const text = (data.content || [])
       .filter((b) => b.type === "text")
@@ -320,8 +321,12 @@ Rules:
       this.logger.error(
         `Failed to parse model output: ${(error as Error)?.message} — reply: ${text.slice(0, 1500)}`,
       );
+      // Why it failed is shown in the bulk-scan list (owner 23.12): the stop
+      // reason and the start of the reply say whether it was cut off, refused
+      // or answered in prose.
+      const snippet = text.replace(/\s+/g, " ").trim().slice(0, 160);
       throw new ServiceUnavailableException(
-        "Could not read the document — please enter the details manually",
+        `Could not read the document — please enter the details manually (${data.stop_reason || "?"}${snippet ? `: ${snippet}` : ", empty reply"})`,
       );
     }
 
