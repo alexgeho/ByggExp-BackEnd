@@ -1,0 +1,42 @@
+name: "Stripe: copy prices to RealMar AB"
+
+# One-off (2026-12-26): copies the ByggExp prices from the old Stripe account
+# (secret STRIPE_SECRET_KEY) to the new RealMar AB account (secret
+# STRIPE_SECRET_KEY_REALMAR). "check" changes nothing; "run" creates them.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check or run"
+        required: true
+        default: check
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node ops/stripe-copy-to-realmar.mjs "${{ inputs.mode }}"
+        env:
+          OLD_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          NEW_KEY: ${{ secrets.STRIPE_SECRET_KEY_REALMAR }}
+          STRIPE_PRICE_START_MONTHLY: ${{ secrets.STRIPE_PRICE_START_MONTHLY }}
+          STRIPE_PRICE_START_YEARLY: ${{ secrets.STRIPE_PRICE_START_YEARLY }}
+          STRIPE_PRICE_TILLVAXT_MONTHLY: ${{ secrets.STRIPE_PRICE_TILLVAXT_MONTHLY }}
+          STRIPE_PRICE_TILLVAXT_YEARLY: ${{ secrets.STRIPE_PRICE_TILLVAXT_YEARLY }}
+          STRIPE_PRICE_PROFESSIONELL_MONTHLY: ${{ secrets.STRIPE_PRICE_PROFESSIONELL_MONTHLY }}
+          STRIPE_PRICE_PROFESSIONELL_YEARLY: ${{ secrets.STRIPE_PRICE_PROFESSIONELL_YEARLY }}
+          STRIPE_PRICE_FAKTURA_MONTHLY: ${{ secrets.STRIPE_PRICE_FAKTURA_MONTHLY }}
+          STRIPE_PRICE_FAKTURA_YEARLY: ${{ secrets.STRIPE_PRICE_FAKTURA_YEARLY }}
+          STRIPE_PRICE_PROJEKT_MONTHLY: ${{ secrets.STRIPE_PRICE_PROJEKT_MONTHLY }}
+          STRIPE_PRICE_PROJEKT_YEARLY: ${{ secrets.STRIPE_PRICE_PROJEKT_YEARLY }}
+          STRIPE_PRICE_KOMPLETT_MONTHLY: ${{ secrets.STRIPE_PRICE_KOMPLETT_MONTHLY }}
+          STRIPE_PRICE_KOMPLETT_YEARLY: ${{ secrets.STRIPE_PRICE_KOMPLETT_YEARLY }}
+          STRIPE_PRICE_INTEGRATIONS_MONTHLY: ${{ secrets.STRIPE_PRICE_INTEGRATIONS_MONTHLY }}
+          STRIPE_PRICE_INTEGRATIONS_YEARLY: ${{ secrets.STRIPE_PRICE_INTEGRATIONS_YEARLY }}
+          STRIPE_PRICE_EGENKONTROLL_MONTHLY: ${{ secrets.STRIPE_PRICE_EGENKONTROLL_MONTHLY }}
+          STRIPE_PRICE_EGENKONTROLL_YEARLY: ${{ secrets.STRIPE_PRICE_EGENKONTROLL_YEARLY }}
