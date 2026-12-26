@@ -349,10 +349,15 @@ export class BillingService {
       return;
     }
 
-    const tier = this.planItem(sub)?.tier ?? null;
+    const plan = this.planItem(sub);
+    const tier = plan?.tier ?? null;
     const status = sub.status;
-    const periodEnd = (sub as unknown as { current_period_end?: number })
-      .current_period_end;
+    // Newer Stripe API versions (the RealMar AB account, 2026-12) carry the
+    // period end on the subscription item, older ones on the subscription.
+    const periodEnd =
+      (sub as unknown as { current_period_end?: number }).current_period_end ??
+      (plan?.item as unknown as { current_period_end?: number } | undefined)
+        ?.current_period_end;
     const active = ACTIVE_STATUSES.has(status);
 
     company.subscriptionStatus = status;
