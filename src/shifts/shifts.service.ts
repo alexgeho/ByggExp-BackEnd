@@ -1272,6 +1272,28 @@ export class ShiftsService {
     return shift ? this.serializeShift(shift) : null;
   }
 
+  // { [projectId]: number of images } over the shifts the caller can see —
+  // the same images the order's «Foton» tab shows (owner 28.12).
+  async getPhotoCounts(user: AuthenticatedUser) {
+    const filter = await this.buildAccessibleShiftFilter(user, {});
+    const shifts = await this.shiftModel
+      .find({ ...filter, "photos.0": { $exists: true } })
+      .select("projectId photos.url photos.mimeType")
+      .lean()
+      .exec();
+    const isImage = (p: { url?: string; mimeType?: string }) =>
+      String(p?.mimeType || "").startsWith("image/") ||
+      /\.(png|jpe?g|gif|webp|bmp|heic)$/i.test(String(p?.url || ""));
+    const counts: Record<string, number> = {};
+    for (const shift of shifts) {
+      const n = (shift.photos || []).filter(isImage).length;
+      if (!n) continue;
+      const key = String(shift.projectId);
+      counts[key] = (counts[key] || 0) + n;
+    }
+    return counts;
+  }
+
   async getMonths(
     user: AuthenticatedUser,
     query: Pick<ListShiftsDto, "projectId" | "workerId"> = {},

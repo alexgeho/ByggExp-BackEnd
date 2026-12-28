@@ -455,6 +455,18 @@ export class ShiftsController {
     return this.shiftsService.getCurrent(req.user, projectId);
   }
 
+  // Photo count per order for the Order list (owner 28.12).
+  @Get("photo-counts")
+  @Roles(
+    UserRole.SuperAdmin,
+    UserRole.CompanyAdmin,
+    UserRole.ProjectAdmin,
+    UserRole.Worker,
+  )
+  getPhotoCounts(@Request() req) {
+    return this.shiftsService.getPhotoCounts(req.user);
+  }
+
   @Get("months")
   @Roles(
     UserRole.SuperAdmin,
