@@ -75,12 +75,37 @@ describe("computeManualItems", () => {
 // ---- PayrollService with in-memory models ---------------------------------
 
 // Chainable stand-in for a mongoose query.
+// select() applies an inclusive projection the way MongoDB does: a key is taken
+// literally, so «+field» mixed with plain fields (which mongoose passes through
+// unchanged) loads nothing for that field — the bug that hid personnummer
+// from the AGI (owner 29.12).
+const project = (doc: any, spec: string) => {
+  const keys = spec.split(/\s+/).filter(Boolean);
+  const plain = keys.filter((k) => !k.startsWith("-"));
+  if (!plain.length || plain.every((k) => k.startsWith("+"))) return doc;
+  if (!doc || typeof doc !== "object") return doc;
+  const out: any = { _id: doc._id };
+  for (const k of plain) {
+    const top = k.split(".")[0]; // «lines.amount» keeps the whole array
+    if (top in doc) out[top] = doc[top];
+  }
+  return out;
+};
 const q = <T>(value: T) => {
+  let spec = "";
   const chain = {
-    select: () => chain,
+    select: (s?: string) => {
+      if (typeof s === "string") spec = s;
+      return chain;
+    },
     lean: () => chain,
     sort: () => chain,
-    exec: () => Promise.resolve(value),
+    exec: () =>
+      Promise.resolve(
+        (spec && Array.isArray(value)
+          ? value.map((d) => project(d, spec))
+          : value) as T,
+      ),
   };
   return chain;
 };

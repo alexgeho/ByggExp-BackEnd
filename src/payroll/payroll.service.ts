@@ -917,7 +917,10 @@ export class PayrollService {
     const [users, projects, company, me] = await Promise.all([
       this.userModel
         .find({ _id: { $in: userIds }, companyId })
-        .select("+personalNumber name")
+        // Plain inclusive projection: «+personalNumber name» sent a literal
+        // "+personalNumber" key to MongoDB, so the number never loaded and every
+        // AGI failed with personalNumber problems (owner 29.12).
+        .select("personalNumber name")
         .lean()
         .exec(),
       this.projectModel
