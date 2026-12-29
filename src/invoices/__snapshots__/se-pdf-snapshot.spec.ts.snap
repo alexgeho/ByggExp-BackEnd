@@ -38,12 +38,12 @@ body {
    header top = 14mm below the page edge), so a wide logo or a long name never
    pushes another column. The detail rows flow below it. ---- */
 .invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
-/* Logo box 165×90: a wide logo (as on the mock) is width-bound and keeps its
-   mock size (165×~42); a square or round emblem may grow to 90px high instead
-   of shrinking to a 45px thumbnail (owner 2026-12-29). It ends above the
+/* Logo box 165×125: a wide logo (as on the mock) is width-bound and keeps its
+   mock size (165×~42); a square or round emblem may grow to 125px high instead
+   of shrinking to a 45px thumbnail (owner 2026-12-29, enlarged again same day). It ends above the
    detail rows (top 152px) and left of «Faktura» (left 246px). */
-.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 90px; }
-.invoice-header__logo img { max-height: 90px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 125px; }
+.invoice-header__logo img { max-height: 125px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
 .invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
 .invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
 .invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
@@ -350,12 +350,12 @@ body {
    header top = 14mm below the page edge), so a wide logo or a long name never
    pushes another column. The detail rows flow below it. ---- */
 .invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
-/* Logo box 165×90: a wide logo (as on the mock) is width-bound and keeps its
-   mock size (165×~42); a square or round emblem may grow to 90px high instead
-   of shrinking to a 45px thumbnail (owner 2026-12-29). It ends above the
+/* Logo box 165×125: a wide logo (as on the mock) is width-bound and keeps its
+   mock size (165×~42); a square or round emblem may grow to 125px high instead
+   of shrinking to a 45px thumbnail (owner 2026-12-29, enlarged again same day). It ends above the
    detail rows (top 152px) and left of «Faktura» (left 246px). */
-.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 90px; }
-.invoice-header__logo img { max-height: 90px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 125px; }
+.invoice-header__logo img { max-height: 125px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
 .invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
 .invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
 .invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
@@ -1062,12 +1062,12 @@ body {
    header top = 14mm below the page edge), so a wide logo or a long name never
    pushes another column. The detail rows flow below it. ---- */
 .invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
-/* Logo box 165×90: a wide logo (as on the mock) is width-bound and keeps its
-   mock size (165×~42); a square or round emblem may grow to 90px high instead
-   of shrinking to a 45px thumbnail (owner 2026-12-29). It ends above the
+/* Logo box 165×125: a wide logo (as on the mock) is width-bound and keeps its
+   mock size (165×~42); a square or round emblem may grow to 125px high instead
+   of shrinking to a 45px thumbnail (owner 2026-12-29, enlarged again same day). It ends above the
    detail rows (top 152px) and left of «Faktura» (left 246px). */
-.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 90px; }
-.invoice-header__logo img { max-height: 90px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 125px; }
+.invoice-header__logo img { max-height: 125px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
 .invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
 .invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
 .invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
@@ -1374,12 +1374,12 @@ body {
    header top = 14mm below the page edge), so a wide logo or a long name never
    pushes another column. The detail rows flow below it. ---- */
 .invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
-/* Logo box 165×90: a wide logo (as on the mock) is width-bound and keeps its
-   mock size (165×~42); a square or round emblem may grow to 90px high instead
-   of shrinking to a 45px thumbnail (owner 2026-12-29). It ends above the
+/* Logo box 165×125: a wide logo (as on the mock) is width-bound and keeps its
+   mock size (165×~42); a square or round emblem may grow to 125px high instead
+   of shrinking to a 45px thumbnail (owner 2026-12-29, enlarged again same day). It ends above the
    detail rows (top 152px) and left of «Faktura» (left 246px). */
-.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 90px; }
-.invoice-header__logo img { max-height: 90px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 125px; }
+.invoice-header__logo img { max-height: 125px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
 .invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
 .invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
 .invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
@@ -1686,12 +1686,12 @@ body {
    header top = 14mm below the page edge), so a wide logo or a long name never
    pushes another column. The detail rows flow below it. ---- */
 .invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
-/* Logo box 165×90: a wide logo (as on the mock) is width-bound and keeps its
-   mock size (165×~42); a square or round emblem may grow to 90px high instead
-   of shrinking to a 45px thumbnail (owner 2026-12-29). It ends above the
+/* Logo box 165×125: a wide logo (as on the mock) is width-bound and keeps its
+   mock size (165×~42); a square or round emblem may grow to 125px high instead
+   of shrinking to a 45px thumbnail (owner 2026-12-29, enlarged again same day). It ends above the
    detail rows (top 152px) and left of «Faktura» (left 246px). */
-.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 90px; }
-.invoice-header__logo img { max-height: 90px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 125px; }
+.invoice-header__logo img { max-height: 125px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
 .invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
 .invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
 .invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
@@ -2022,12 +2022,12 @@ body {
    header top = 14mm below the page edge), so a wide logo or a long name never
    pushes another column. The detail rows flow below it. ---- */
 .invoice-header { position: relative; padding-top: 152px; padding-bottom: 13px; }
-/* Logo box 165×90: a wide logo (as on the mock) is width-bound and keeps its
-   mock size (165×~42); a square or round emblem may grow to 90px high instead
-   of shrinking to a 45px thumbnail (owner 2026-12-29). It ends above the
+/* Logo box 165×125: a wide logo (as on the mock) is width-bound and keeps its
+   mock size (165×~42); a square or round emblem may grow to 125px high instead
+   of shrinking to a 45px thumbnail (owner 2026-12-29, enlarged again same day). It ends above the
    detail rows (top 152px) and left of «Faktura» (left 246px). */
-.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 90px; }
-.invoice-header__logo img { max-height: 90px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
+.invoice-header__logo { position: absolute; left: 0; top: 11.7px; width: 170px; height: 125px; }
+.invoice-header__logo img { max-height: 125px; max-width: 165px; object-fit: contain; object-position: left top; display: block; }
 .invoice-header__sida { position: absolute; top: -1px; right: 0; font-size: 12px; line-height: 16px; color: #333; white-space: nowrap; }
 .invoice-header__title { position: absolute; left: 246px; top: 4.6px; font-size: 30px; line-height: 36px; font-weight: bold; margin: 0; white-space: nowrap; }
 .invoice-header__recipient { position: absolute; left: 246px; top: 59.8px; width: 250px; font-size: 14px; line-height: 20.7px; font-weight: bold; }
