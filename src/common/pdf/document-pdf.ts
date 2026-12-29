@@ -226,6 +226,9 @@ body {
 .nowrap, .quantity, .unit, .amount { white-space: nowrap; }
 .amount { font-variant-numeric: tabular-nums; }
 .r { text-align: right; }
+/* Number columns (Lev ant/Antal, À-pris, Summa): the header sits right-aligned
+   over its numbers; the generic «th left» rule above used to win (owner 2026-12-29). */
+.invoice-lines thead th.r { text-align: right; }
 .reverse-note { font-size: 13px; padding: 12px 10px 0; }
 
 /* ---- Summary band: note + rules + Exkl./Moms/Totalt/ATT BETALA ---- */
