@@ -9,10 +9,8 @@ import {
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Cron, CronExpression } from "@nestjs/schedule";
-import { existsSync } from "fs";
-import { readFile } from "fs/promises";
 import { Model } from "mongoose";
-import path from "path";
+import { logoDataUrlFor } from "../common/pdf/logo";
 import { Company, CompanyDocument } from "../company/schemas/company.schema";
 import { MailService } from "../mail/mail.service";
 import { UserRole } from "../users/schemas/user.schema";
@@ -934,31 +932,7 @@ export class InvoicesService {
     };
   }
 
-  private async getLogoDataUrl(logoUrl?: string | null): Promise<string> {
-    if (
-      !logoUrl ||
-      logoUrl.startsWith("http://") ||
-      logoUrl.startsWith("https://")
-    ) {
-      return "";
-    }
-
-    const relativePath = logoUrl.startsWith("/") ? logoUrl.slice(1) : logoUrl;
-    const candidates = [
-      path.join(process.cwd(), relativePath),
-      path.join(process.cwd(), "public", relativePath),
-    ];
-
-    for (const filePath of candidates) {
-      if (!existsSync(filePath)) {
-        continue;
-      }
-
-      const buffer = await readFile(filePath);
-      const ext = path.extname(filePath).slice(1) || "png";
-      return `data:image/${ext};base64,${buffer.toString("base64")}`;
-    }
-
-    return "";
+  private getLogoDataUrl(logoUrl?: string | null): Promise<string> {
+    return logoDataUrlFor(logoUrl);
   }
 }

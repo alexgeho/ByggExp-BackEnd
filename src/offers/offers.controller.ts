@@ -69,7 +69,7 @@ export class OffersController {
 
     res.set({
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename=offer-${offer.offerNumber}.pdf`,
+      "Content-Disposition": `attachment; filename=Offert-${offer.offerNumber}.pdf`,
       "Content-Length": pdfBuffer.length,
     });
     res.end(pdfBuffer);

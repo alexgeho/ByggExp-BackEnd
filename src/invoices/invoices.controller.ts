@@ -90,7 +90,8 @@ export class InvoicesController {
 
     res.set({
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename=invoice-${invoice.invoiceNumber}.pdf`,
+      // File named like the document itself (Swedish), not «invoice» (owner 2026-12-29).
+      "Content-Disposition": `attachment; filename=${invoice.creditOfNumber ? "Kreditfaktura" : "Faktura"}-${invoice.invoiceNumber}.pdf`,
       "Content-Length": pdfBuffer.length,
     });
     res.end(pdfBuffer);
