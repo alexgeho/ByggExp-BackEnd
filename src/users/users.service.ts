@@ -978,6 +978,41 @@ export class UsersService {
     return { ok: true };
   }
 
+  // Only one company account per e-mail is active (owner 30.12): when a person
+  // activates their account at a company, their accounts at other companies
+  // are put back to "waiting" and marked moved — they can't sign in, and
+  // their open sessions end. The old admin's "resend invite" is the way back.
+  async retireOtherCompanyAccounts(user: UserDocument): Promise<number> {
+    if (!user?.email || !user.companyId) return 0;
+    const escapedEmail = String(user.email)
+      .trim()
+      .toLowerCase()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const result = await this.userModel
+      .updateMany(
+        {
+          _id: { $ne: user._id },
+          email: { $regex: `^${escapedEmail}$`, $options: "i" },
+          companyId: { $type: "string", $ne: String(user.companyId) },
+          erasedAt: null,
+        },
+        {
+          accountStatus: UserAccountStatus.WaitingForApproval,
+          movedAt: new Date(),
+          emailVerificationToken: null,
+          emailVerificationExpiresAt: null,
+          magicLoginCode: null,
+          magicLoginExpiresAt: null,
+          shortLoginCode: null,
+          shortLoginExpiresAt: null,
+          passwordResetToken: null,
+          passwordResetExpiresAt: null,
+        },
+      )
+      .exec();
+    return result.modifiedCount ?? 0;
+  }
+
   async activateInvitedUser(userId: string): Promise<UserDocument> {
     const user = await this.userModel.findById(userId).exec();
 
@@ -987,9 +1022,11 @@ export class UsersService {
 
     if (user.accountStatus === UserAccountStatus.WaitingForApproval) {
       user.accountStatus = UserAccountStatus.Active;
+      user.movedAt = null;
       user.emailVerificationToken = null;
       user.emailVerificationExpiresAt = null;
       await user.save();
+      await this.retireOtherCompanyAccounts(user);
     }
 
     return user;
@@ -1017,6 +1054,7 @@ export class UsersService {
     }
 
     user.accountStatus = UserAccountStatus.Active;
+    user.movedAt = null;
     // IMPORTANT: do NOT clear the token here. Email clients (Apple Mail, Outlook
     // Safe Links, scanners) pre-fetch links to render a preview, which fires this
     // GET before the user taps. If we nulled the token on that first hit, the
@@ -1025,6 +1063,7 @@ export class UsersService {
     // idempotent — preview + click both succeed. Security still rests on the
     // short-lived, single-use magic login code issued below.
     const savedUser = await user.save();
+    await this.retireOtherCompanyAccounts(savedUser);
     const magicLoginCode = await this.createMagicLoginCode(
       savedUser._id.toString(),
     );
@@ -1091,9 +1130,11 @@ export class UsersService {
 
     user.password = hashedPassword;
     user.accountStatus = UserAccountStatus.Active;
+    user.movedAt = null;
     user.emailVerificationToken = null;
     user.emailVerificationExpiresAt = null;
     const savedUser = await user.save();
+    await this.retireOtherCompanyAccounts(savedUser);
     const magicLoginCode = await this.createMagicLoginCode(
       savedUser._id.toString(),
     );

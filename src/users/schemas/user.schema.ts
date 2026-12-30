@@ -313,6 +313,13 @@ export class User {
   @Prop({ type: Date, default: null, select: false })
   emailVerificationExpiresAt?: Date | null;
 
+  // Set when the same person (same e-mail) started at another company and
+  // activated that account (owner 30.12: only the newest company is active).
+  // A moved account cannot sign in and its sessions end; it comes back only
+  // when its own admin resends the invite and the person opens that link.
+  @Prop({ type: Date, default: null })
+  movedAt?: Date | null;
+
   @Prop({ type: String, default: null, select: false })
   magicLoginCode?: string | null;
 

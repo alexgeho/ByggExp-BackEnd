@@ -749,7 +749,11 @@ export class AuthService {
     // (one per company). Pick the account whose password matches. In practice a
     // returning worker gets a fresh password at the new employer, so exactly one
     // account matches.
-    const candidates = await this.usersService.findAllByEmail(normalizedEmail);
+    // An account that moved to another company (movedAt) can't sign in —
+    // only the newest company's account is active (owner 30.12).
+    const candidates = (
+      await this.usersService.findAllByEmail(normalizedEmail)
+    ).filter((candidate) => !candidate.movedAt);
 
     let user: (typeof candidates)[number] | null = null;
     if (normalizedPassword) {
@@ -823,7 +827,7 @@ export class AuthService {
   async refresh(refreshToken: string) {
     try {
       const payload = this.jwtService.verify(refreshToken);
-      const user = await this.usersService.findOne(payload.sub);
+      const user = await this.validateUser(payload.sub);
       if (!user) throw new UnauthorizedException();
       return this.generateTokens(user);
     } catch {
@@ -863,7 +867,10 @@ export class AuthService {
   }
 
   async validateUser(id: string) {
-    return this.usersService.findOne(id);
+    const user = await this.usersService.findOne(id);
+    // A moved account's open sessions end (owner 30.12).
+    if (user?.movedAt) return null;
+    return user;
   }
 
   async magicLogin(code: string) {
@@ -889,7 +896,9 @@ export class AuthService {
   async validateUserForLocal(email: string, password: string) {
     // One email can map to several accounts (unique per company); return the
     // one whose password matches.
-    const candidates = await this.usersService.findAllByEmail(email);
+    const candidates = (await this.usersService.findAllByEmail(email)).filter(
+      (candidate) => !candidate.movedAt,
+    );
     for (const user of candidates) {
       if (await this.comparePasswords(password, user.password)) {
         const { password: _, ...safeUser } = user.toObject
