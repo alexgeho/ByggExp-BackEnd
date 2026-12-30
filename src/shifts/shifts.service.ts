@@ -1,7 +1,4 @@
-import {
-  LoosePhoto,
-  LoosePhotoDocument,
-} from "./schemas/loose-photo.schema";
+import { LoosePhoto, LoosePhotoDocument } from "./schemas/loose-photo.schema";
 import {
   BadRequestException,
   ForbiddenException,
@@ -951,7 +948,8 @@ export class ShiftsService {
           author?.companyId ||
           "",
       );
-      const title = (comment.split("\n")[0] || "").slice(0, 60) || "Foto från bygget";
+      const title =
+        (comment.split("\n")[0] || "").slice(0, 60) || "Foto från bygget";
       ata = await new this.ataModel({
         companyId,
         projectId: shift.projectId,
@@ -1273,12 +1271,16 @@ export class ShiftsService {
   }
 
   // { [projectId]: number of images } over the shifts the caller can see —
-  // the same images the order's «Foton» tab shows (owner 28.12).
-  async getPhotoCounts(user: AuthenticatedUser) {
+  // the same images the order's «Foton» tab shows (owner 28.12); by
+  // "workerId" the same per person, for the Personal list (owner 30.12).
+  async getPhotoCounts(
+    user: AuthenticatedUser,
+    by: "projectId" | "workerId" = "projectId",
+  ) {
     const filter = await this.buildAccessibleShiftFilter(user, {});
     const shifts = await this.shiftModel
       .find({ ...filter, "photos.0": { $exists: true } })
-      .select("projectId photos.url photos.mimeType")
+      .select(`${by} photos.url photos.mimeType`)
       .lean()
       .exec();
     const isImage = (p: { url?: string; mimeType?: string }) =>
@@ -1288,7 +1290,7 @@ export class ShiftsService {
     for (const shift of shifts) {
       const n = (shift.photos || []).filter(isImage).length;
       if (!n) continue;
-      const key = String(shift.projectId);
+      const key = String(shift[by]);
       counts[key] = (counts[key] || 0) + n;
     }
     return counts;

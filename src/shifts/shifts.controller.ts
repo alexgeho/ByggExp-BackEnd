@@ -479,8 +479,11 @@ export class ShiftsController {
     UserRole.ProjectAdmin,
     UserRole.Worker,
   )
-  getPhotoCounts(@Request() req) {
-    return this.shiftsService.getPhotoCounts(req.user);
+  getPhotoCounts(@Request() req, @Query("by") by?: string) {
+    return this.shiftsService.getPhotoCounts(
+      req.user,
+      by === "worker" ? "workerId" : "projectId",
+    );
   }
 
   @Get("months")
