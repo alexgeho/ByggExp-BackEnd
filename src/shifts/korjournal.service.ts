@@ -194,6 +194,86 @@ export class KorjournalService {
     };
   }
 
+  // Körjournal of everyone the caller may see who drove in the period (the
+  // admin's Körjournal page, owner 30.12): one report per person, the same
+  // as the PDF / Excel, with the person on every row. A worker gets only
+  // their own trips.
+  async overview(user: AuthUser, from: string, to: string) {
+    if (!DATE.test(from || "") || !DATE.test(to || "") || from > to) {
+      throw new BadRequestException("from/to must be YYYY-MM-DD, from ≤ to");
+    }
+    if (!user.companyId) return this.emptyOverview(from, to);
+    let workerIds: string[];
+    if (user.role === UserRole.Worker) {
+      workerIds = [user.userId];
+    } else {
+      const access = await this.shiftsService.buildAccessibleShiftFilter(
+        user,
+        {},
+      );
+      const ids = await this.shiftModel
+        .distinct("workerId", {
+          $and: [
+            access,
+            {
+              status: ShiftStatus.Completed,
+              shiftDate: { $gte: from, $lte: to },
+              $or: [{ travelKm: { $gt: 0 } }, { "trips.0": { $exists: true } }],
+            },
+          ],
+        })
+        .exec();
+      workerIds = ids.map(String).filter((id) => OBJECT_ID.test(id));
+    }
+    const reports: KorjournalResult[] = [];
+    for (const id of workerIds) {
+      try {
+        const report = await this.get(user, id, from, to);
+        if (report.rows.length) reports.push(report);
+      } catch (err) {
+        // Someone who left the company: their old shifts are not ours to show.
+        if (!(err instanceof NotFoundException)) throw err;
+      }
+    }
+    reports.sort((a, b) => a.workerName.localeCompare(b.workerName, "sv"));
+    const rows = reports
+      .flatMap((r) =>
+        r.rows.map((row) => ({
+          ...row,
+          workerId: r.workerId,
+          workerName: r.workerName,
+        })),
+      )
+      .sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          a.workerName.localeCompare(b.workerName, "sv"),
+      );
+    const sum = (pick: (r: KorjournalResult) => number) =>
+      Math.round(reports.reduce((s, r) => s + (pick(r) || 0), 0) * 10) / 10;
+    return {
+      from,
+      to,
+      rows,
+      totalKm: sum((r) => r.totalKm),
+      gpsKm: sum((r) => r.gpsKm),
+      manualKm: sum((r) => r.manualKm),
+      overCount: reports.reduce((s, r) => s + r.overCount, 0),
+    };
+  }
+
+  private emptyOverview(from: string, to: string) {
+    return {
+      from,
+      to,
+      rows: [],
+      totalKm: 0,
+      gpsKm: 0,
+      manualKm: 0,
+      overCount: 0,
+    };
+  }
+
   async pdf(
     user: AuthUser,
     workerId: string | undefined,
