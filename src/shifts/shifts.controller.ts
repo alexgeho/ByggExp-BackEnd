@@ -158,6 +158,22 @@ export class ShiftsController {
     return this.korjournalService.get(req.user, workerId, from, to);
   }
 
+  // Everyone's trips for a period — the admin's Körjournal page (owner 30.12).
+  @Get("korjournal-overview")
+  @Roles(
+    UserRole.SuperAdmin,
+    UserRole.CompanyAdmin,
+    UserRole.ProjectAdmin,
+    UserRole.Worker,
+  )
+  getKorjournalOverview(
+    @Request() req,
+    @Query("from") from: string,
+    @Query("to") to: string,
+  ) {
+    return this.korjournalService.overview(req.user, from, to);
+  }
+
   @Get("korjournal/:format")
   @Roles(
     UserRole.SuperAdmin,

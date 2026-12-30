@@ -189,6 +189,8 @@ export type KorjournalRow = {
   // true when the day only has km (no trips typed): to/purpose come from the
   // project, so the report marks the row instead of passing it off as typed.
   estimated: boolean;
+  // The order of the day — the admin's Körjournal page filters on it.
+  projectId?: string | null;
 };
 
 export type KorjournalReport = {
@@ -233,6 +235,7 @@ export function buildKorjournal(
           gpsKm: t.source === "gps" ? (t.gpsKm ?? null) : null,
           check: tripCheck(t),
           estimated: false,
+          projectId: s.projectId ? String(s.projectId) : null,
         });
       }
     } else if ((Number(s.travelKm) || 0) > 0) {
@@ -249,6 +252,7 @@ export function buildKorjournal(
         gpsKm: null,
         check: "manual",
         estimated: true,
+        projectId: s.projectId ? String(s.projectId) : null,
       });
     }
   }
