@@ -27,6 +27,7 @@ import { HoursQueryDto } from "./dto/hours-query.dto";
 import { SaveAdjustmentDto } from "./dto/save-adjustment.dto";
 import { DemoSeedDto } from "./dto/demo-seed.dto";
 import { combinePlannedDay, PlannedPart } from "./planned-day.util";
+import { isSwedishDayOff } from "../common/swedish-holidays";
 
 type AuthenticatedUser = {
   userId: string;
@@ -118,11 +119,12 @@ export class HoursService {
   }
 
   // Working days (Mon–Fri) between two YYYY-MM-DD keys, inclusive.
-  // Saturday/Sunday are days off by default: no schedule baseline, only an
-  // explicit planned entry puts hours there.
+  // Saturday/Sunday and Swedish public holidays (incl. julafton, nyårsafton,
+  // midsommarafton) are days off: no schedule baseline, only an explicit
+  // planned entry puts hours there (owner 2026-12-30).
   private isWeekendKey(date: string): boolean {
     const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
-    return dow === 0 || dow === 6;
+    return dow === 0 || dow === 6 || isSwedishDayOff(date);
   }
 
   private eachWorkingDate(start: string, end: string): string[] {
@@ -131,8 +133,8 @@ export class HoursService {
     const last = new Date(`${end}T00:00:00Z`);
     let guard = 0;
     while (cur.getTime() <= last.getTime() && guard < 1000) {
-      const dow = cur.getUTCDay();
-      if (dow !== 0 && dow !== 6) out.push(cur.toISOString().slice(0, 10));
+      const key = cur.toISOString().slice(0, 10);
+      if (!this.isWeekendKey(key)) out.push(key);
       cur.setUTCDate(cur.getUTCDate() + 1);
       guard += 1;
     }
