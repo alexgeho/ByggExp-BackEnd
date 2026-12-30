@@ -732,9 +732,8 @@ export class MailerFunnelService {
     );
   }
 
-  // Every hour in the working day: leads waiting > 4 h get one mail to the
-  // owner (the same address site demo requests go to).
-  @Cron("0 0 8-19 * * *", { timeZone: "Europe/Stockholm" })
+  // «Obesvarade leads» mail switched off (owner 30.12: «отмени») — no
+  // schedule; the waiting leads stay in Tratt → Att svara.
   async alertWaiting() {
     const mails = await this.replies
       .find({ receivedAt: { $gte: new Date(Date.now() - 14 * 864e5) } })
