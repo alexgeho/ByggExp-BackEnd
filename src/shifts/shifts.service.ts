@@ -1867,6 +1867,7 @@ export class ShiftsService {
 
   private serializeLoosePhoto(photo: {
     _id: unknown;
+    workerId?: string;
     name: string;
     url: string;
     mimeType?: string;
@@ -1876,6 +1877,7 @@ export class ShiftsService {
   }) {
     return {
       id: String(photo._id),
+      workerId: String(photo.workerId || ""),
       name: photo.name,
       url: photo.url,
       mimeType: photo.mimeType,
