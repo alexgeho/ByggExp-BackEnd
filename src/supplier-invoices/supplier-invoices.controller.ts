@@ -120,7 +120,7 @@ export class SupplierInvoicesController {
   @UseInterceptors(
     FileInterceptor("file", {
       storage: attachmentStorage,
-      limits: { fileSize: 15 * 1024 * 1024 },
+      limits: { fileSize: 50 * 1024 * 1024 },
     }),
   )
   async uploadAttachment(
@@ -141,7 +141,7 @@ export class SupplierInvoicesController {
   @UseInterceptors(
     FilesInterceptor("files", 10, {
       storage: attachmentStorage,
-      limits: { fileSize: 15 * 1024 * 1024 },
+      limits: { fileSize: 50 * 1024 * 1024 },
     }),
   )
   async uploadAttachments(

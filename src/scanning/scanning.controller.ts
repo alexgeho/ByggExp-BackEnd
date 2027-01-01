@@ -35,7 +35,7 @@ export class ScanningController {
   // expense/supplier-invoice attachment upload after reviewing the fields.
   @Post()
   @UseInterceptors(
-    FileInterceptor("file", { limits: { fileSize: 15 * 1024 * 1024 } }),
+    FileInterceptor("file", { limits: { fileSize: 50 * 1024 * 1024 } }),
   )
   async scan(@UploadedFile() file?: { buffer: Buffer; mimetype: string }) {
     if (!file?.buffer) {
