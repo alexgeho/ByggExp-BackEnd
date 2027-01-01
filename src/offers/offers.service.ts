@@ -336,9 +336,14 @@ export class OffersService {
 
     const items = dto.items ?? offer.items;
     const totals = this.computeOfferTotals(items || []);
+    // Only the fields that were sent change: a DTO instance carries the rest
+    // as undefined, which used to wipe the stored values.
+    const patch = Object.fromEntries(
+      Object.entries(dto).filter(([, v]) => v !== undefined),
+    );
 
     Object.assign(offer, {
-      ...dto,
+      ...patch,
       companyId: offer.companyId,
       createdByUserId: offer.createdByUserId,
       offerNumber: offer.offerNumber,
