@@ -1807,9 +1807,30 @@ export class ShiftsService {
     return created.map((photo) => this.serializeLoosePhoto(photo));
   }
 
-  async listLoosePhotos(user: AuthenticatedUser) {
+  // A worker sees their own loose photos; an admin may pass workerId to see
+  // an employee's (admin photo view marks them «Utan arbetspass»).
+  async listLoosePhotos(user: AuthenticatedUser, workerId?: string) {
+    let ownerId = user.userId;
+    if (
+      workerId &&
+      String(workerId) !== String(user.userId) &&
+      user.role !== UserRole.Worker
+    ) {
+      const worker = await this.userModel
+        .findById(workerId)
+        .select("companyId")
+        .exec();
+      if (!worker) throw new NotFoundException("Worker not found");
+      if (
+        user.role !== UserRole.SuperAdmin &&
+        String(worker.companyId || "") !== String(user.companyId || "")
+      ) {
+        throw new ForbiddenException("Worker belongs to another company.");
+      }
+      ownerId = String(workerId);
+    }
     const photos = await this.loosePhotoModel
-      .find({ workerId: user.userId })
+      .find({ workerId: ownerId })
       .sort({ uploadedAt: -1 })
       .exec();
     return photos.map((photo) => this.serializeLoosePhoto(photo));

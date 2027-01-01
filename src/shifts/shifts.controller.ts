@@ -407,8 +407,8 @@ export class ShiftsController {
     UserRole.ProjectAdmin,
     UserRole.Worker,
   )
-  listLoosePhotos(@Request() req) {
-    return this.shiftsService.listLoosePhotos(req.user);
+  listLoosePhotos(@Request() req, @Query("workerId") workerId?: string) {
+    return this.shiftsService.listLoosePhotos(req.user, workerId);
   }
 
   @Post("photos/loose/:photoId/assign")
