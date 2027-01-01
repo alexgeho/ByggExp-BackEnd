@@ -133,7 +133,7 @@ export class ExpensesController {
   @UseInterceptors(
     FileInterceptor("file", {
       storage: receiptStorage,
-      limits: { fileSize: 15 * 1024 * 1024 },
+      limits: { fileSize: 50 * 1024 * 1024 },
     }),
   )
   async uploadReceipt(
@@ -157,7 +157,7 @@ export class ExpensesController {
   @UseInterceptors(
     FilesInterceptor("files", 10, {
       storage: receiptStorage,
-      limits: { fileSize: 15 * 1024 * 1024 },
+      limits: { fileSize: 50 * 1024 * 1024 },
     }),
   )
   async uploadAttachments(
