@@ -1,5 +1,6 @@
 import { newDelivery } from "../mail/email-delivery";
 import { companyReplyTo } from "../mail/company-reply-to";
+import { companyDocumentEmail } from "../company/document-email";
 import {
   BadRequestException,
   ForbiddenException,
@@ -111,6 +112,7 @@ export class InvoicesService {
       replyTo: await companyReplyTo(
         this.companyModel,
         String(invoice.companyId),
+        { documents: true },
       ),
       ...(isNorway(country) ? { lang: "nb" as const } : {}),
     });
@@ -200,6 +202,7 @@ export class InvoicesService {
       replyTo: await companyReplyTo(
         this.companyModel,
         String(invoice.companyId),
+        { documents: true },
       ),
     });
 
@@ -740,7 +743,10 @@ export class InvoicesService {
           "name", "address", "city", "phone", "email", "website",
           "orgNumber", "vatNumber", "bankgiro", "plusgiro", "bankAccount",
         ] as const) {
-          const v = (company as Record<string, unknown>)[k];
+          const v =
+            k === "email"
+              ? companyDocumentEmail(company)
+              : (company as Record<string, unknown>)[k];
           if (typeof v === "string" && v.trim()) footer[k] = v;
         }
       }
@@ -752,7 +758,7 @@ export class InvoicesService {
         footer.address = footer.address || company.address || "";
         footer.city = footer.city || company.city || "";
         footer.phone = footer.phone || company.phone || "";
-        footer.email = footer.email || company.email || "";
+        footer.email = footer.email || companyDocumentEmail(company);
         footer.website = footer.website || company.website || "";
         footer.orgNumber = footer.orgNumber || company.orgNumber || "";
         footer.vatNumber = footer.vatNumber || company.vatNumber || "";
@@ -866,9 +872,13 @@ export class InvoicesService {
       : null;
 
     if (dto.companyFooter) {
-      return noFields
-        ? { ...dto.companyFooter, ...noFields }
+      // The admin sends the company e-mail in the footer; the «E-post på
+      // fakturor och offerter» setting overrides it when set.
+      const docEmail = (company?.invoiceEmail || "").trim();
+      const footer = docEmail
+        ? { ...dto.companyFooter, email: docEmail }
         : dto.companyFooter;
+      return noFields ? { ...footer, ...noFields } : footer;
     }
 
     // The F-skatt toggle is stored as a boolean-ish flag ("true"/"false"); turn
@@ -886,7 +896,7 @@ export class InvoicesService {
       address: company?.address || "",
       city: company?.city || "",
       phone: company?.phone || "",
-      email: company?.email || "",
+      email: companyDocumentEmail(company),
       website: company?.website || "",
       orgNumber: company?.orgNumber || "",
       vatNumber: company?.vatNumber || "",

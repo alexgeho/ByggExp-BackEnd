@@ -26,6 +26,12 @@ export class CreateCompanyDto {
   @IsNotEmpty()
   email: string;
 
+  // E-mail shown on invoices and offers instead of the login e-mail. "" clears it.
+  @ValidateIf((_, v) => v !== "" && v !== undefined && v !== null)
+  @IsEmail()
+  @IsOptional()
+  invoiceEmail?: string;
+
   @IsString()
   @IsOptional()
   city?: string;
