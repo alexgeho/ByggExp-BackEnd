@@ -333,7 +333,11 @@ export class ToolsService {
     return tool;
   }
 
-  async update(id: string, updateToolDto: UpdateToolDto): Promise<Tool> {
+  async update(
+    id: string,
+    updateToolDto: UpdateToolDto,
+    user?: AuthUser,
+  ): Promise<Tool> {
     const tool = await this.toolModel.findById(id).exec();
 
     if (!tool) {
@@ -345,10 +349,38 @@ export class ToolsService {
     );
 
     Object.assign(tool, definedUpdates);
+
+    // Setting the status to "available" releases the tool from whoever holds
+    // it — same as a normal return, incl. the history entry (owner 02.01.2027).
+    const releasedFromUserId =
+      updateToolDto.status === "available"
+        ? this.releaseHolder(tool)
+        : undefined;
+
     this.syncPhotoFields(tool);
     await tool.save();
 
+    if (releasedFromUserId !== undefined) {
+      await this.logEvent(tool, ToolEventType.Returned, user, {
+        fromUserId: releasedFromUserId,
+        toUserId: null,
+        projectId: null,
+        note: "",
+      });
+    }
+
     return tool;
+  }
+
+  // Clears the holder and assigned workers. Returns who had the tool
+  // (holder, else first assigned worker); undefined when nobody held it.
+  private releaseHolder(tool: ToolDocument): string | null | undefined {
+    const workerIds = tool.workerIds || [];
+    if (!tool.currentHolderId && !workerIds.length) return undefined;
+    const fromUserId = tool.currentHolderId || workerIds[0] || null;
+    tool.currentHolderId = null;
+    tool.workerIds = [];
+    return fromUserId;
   }
 
   async remove(id: string): Promise<Tool> {

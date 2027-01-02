@@ -239,7 +239,8 @@ export class ToolsController {
       normalizeToolPhotoPayload(updateToolDto, uploadedFiles);
     }
 
-    return this.toolsService.update(id, updateToolDto);
+    const user = (req as { user: Parameters<ToolsService["update"]>[2] }).user;
+    return this.toolsService.update(id, updateToolDto, user);
   }
 
   @Delete(":id")
