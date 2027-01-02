@@ -204,6 +204,12 @@ export class Company {
   @Prop({ type: [String], default: [] })
   hiddenReportFields: string[];
 
+  // ---- «Endast automatisk stämpling (GPS)» (owner 02.01.2027) ----
+  // On: workers' shifts start/stop only by the app's geofence; no manual
+  // start/stop and no hours typed in by the worker. Admins still correct.
+  @Prop({ type: Boolean, default: false })
+  gpsOnlyStamping: boolean;
+
   // ---- Superadmin label: our own / test / real customer (null = unset) ----
   @Prop({
     type: String,

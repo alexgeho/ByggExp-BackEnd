@@ -111,6 +111,11 @@ export class CreateCompanyDto {
   @IsBoolean()
   foretaksregisteret?: boolean;
 
+  // «Endast automatisk stämpling (GPS)» — see company.schema.
+  @IsOptional()
+  @IsBoolean()
+  gpsOnlyStamping?: boolean;
+
   @IsArray()
   @IsString({ each: true })
   @IsOptional()

@@ -56,6 +56,11 @@ import { PauseShiftDto } from "./dto/pause-shift.dto";
 import { ResumeShiftDto } from "./dto/resume-shift.dto";
 import { StartShiftDto } from "./dto/start-shift.dto";
 import {
+  AUTOMATIC_COMPLETE_REASONS,
+  GPS_ONLY_HOURS_MESSAGE,
+  GPS_ONLY_STAMP_MESSAGE,
+} from "./gps-only-stamping";
+import {
   OvertimeStatus,
   Shift,
   ShiftDocument,
@@ -268,7 +273,47 @@ export class ShiftsService {
     }
   }
 
+  // «Endast automatisk stämpling (GPS)»: a worker of such a company may not
+  // stamp by hand. Admins and arbetsledare are never blocked.
+  private async isGpsOnlyWorker(user: AuthenticatedUser): Promise<boolean> {
+    if (user.role !== UserRole.Worker || !user.companyId) {
+      return false;
+    }
+    const company = await this.companyModel
+      .findById(user.companyId)
+      .select("gpsOnlyStamping")
+      .lean<{ gpsOnlyStamping?: boolean }>()
+      .exec();
+    return company?.gpsOnlyStamping === true;
+  }
+
+  private async assertManualStampAllowed(
+    user: AuthenticatedUser,
+    isAutomatic: boolean,
+  ) {
+    if (!isAutomatic && (await this.isGpsOnlyWorker(user))) {
+      throw new ForbiddenException(GPS_ONLY_STAMP_MESSAGE);
+    }
+  }
+
+  // Hours the worker types in: refused only when they would change the value
+  // already saved, so saving a day's other fields keeps working.
+  private async assertManualHoursAllowed(
+    user: AuthenticatedUser,
+    savedMs: number | null | undefined,
+    nextMs: number | null | undefined,
+  ) {
+    const same =
+      (savedMs == null ? 0 : Math.round(savedMs)) ===
+      (nextMs == null ? 0 : Math.max(0, Math.round(nextMs)));
+    if (!same && (await this.isGpsOnlyWorker(user))) {
+      throw new ForbiddenException(GPS_ONLY_HOURS_MESSAGE);
+    }
+  }
+
   async start(user: AuthenticatedUser, dto: StartShiftDto) {
+    const isGeofenceStart = dto.source === "gps";
+    await this.assertManualStampAllowed(user, isGeofenceStart);
     await this.finalizeStaleShifts(user.userId);
 
     const project = await this.ensureProjectAccess(user, dto.projectId);
@@ -355,7 +400,7 @@ export class ShiftsService {
     this.recordEvent(
       createdShift,
       ShiftEventType.CheckedIn,
-      ShiftEventSource.Manual,
+      isGeofenceStart ? ShiftEventSource.Gps : ShiftEventSource.Manual,
       {
         byUserId: user.userId,
         occurredAt: now,
@@ -370,6 +415,10 @@ export class ShiftsService {
     shiftId: string,
     dto: PauseShiftDto = {},
   ) {
+    await this.assertManualStampAllowed(
+      user,
+      dto.reason === "outside_project_area",
+    );
     await this.finalizeStaleShifts(user.userId);
 
     const shift = await this.findOwnedShift(user.userId, shiftId);
@@ -418,6 +467,7 @@ export class ShiftsService {
     shiftId: string,
     dto: ResumeShiftDto = {},
   ) {
+    await this.assertManualStampAllowed(user, dto.source === "gps");
     await this.finalizeStaleShifts(user.userId);
 
     const shift = await this.findOwnedShift(user.userId, shiftId);
@@ -522,6 +572,10 @@ export class ShiftsService {
     shiftId: string,
     dto: CompleteShiftDto = {},
   ) {
+    await this.assertManualStampAllowed(
+      user,
+      AUTOMATIC_COMPLETE_REASONS.includes(dto.reason?.trim() || ""),
+    );
     await this.finalizeStaleShifts(user.userId);
 
     const shift = await this.findOwnedShift(user.userId, shiftId);
@@ -1040,6 +1094,11 @@ export class ShiftsService {
         "Manual hours can only be set on a completed shift.",
       );
     }
+    await this.assertManualHoursAllowed(
+      user,
+      shift.manualDurationMs,
+      dto.durationMs,
+    );
 
     shift.manualDurationMs =
       dto.durationMs == null ? null : Math.max(0, Math.round(dto.durationMs));
@@ -1109,6 +1168,12 @@ export class ShiftsService {
       })
       .sort({ createdAt: -1 })
       .exec();
+
+    await this.assertManualHoursAllowed(
+      user,
+      existing?.manualDurationMs,
+      durationMs,
+    );
 
     let target: ShiftDocument;
     if (existing) {
