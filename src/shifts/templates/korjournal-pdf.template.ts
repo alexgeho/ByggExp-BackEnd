@@ -15,6 +15,13 @@ export const ESTIMATED_NOTE =
 export const GPS_NOTE =
   "Källa: GPS = km uppmätt av telefonen under resan (rutten sparas inte). Manuell = km angivet för hand. ↑ = angivet fler km än GPS uppmätte.";
 
+export const PRIVATE_LABEL = "Privat";
+export const WORK_LABEL = "Tjänst";
+
+// Privat resa (owner 02.01.2027): listed, marked, never in Totalt.
+export const privateNote = (km: number) =>
+  `Privata resor ${svNumber(km)} km — ingår inte i Totalt (tjänstekörning).`;
+
 // "GPS", "GPS ↑ 12,3" (more km entered than measured) or "Manuell".
 export function sourceLabel(r: KorjournalRow): string {
   if (r.check === "gps") return "GPS";
@@ -41,12 +48,15 @@ export function svNumber(n: number | null | undefined, decimals = 1): string {
 
 export function buildKorjournalHtml(data: KorjournalPdfData): string {
   const showCo2 = data.totalCo2Kg !== null;
-  const cols = showCo2 ? 8 : 7;
+  // The Typ column only when the period has a private trip.
+  const showType = data.rows.some((r) => r.private);
+  const cols = (showCo2 ? 8 : 7) + (showType ? 1 : 0);
   const rows = data.rows
     .map(
       (r) => `
-      <tr>
+      <tr${r.private ? ' class="private"' : ""}>
         <td class="mono">${esc(r.date)}</td>
+        ${showType ? `<td>${r.private ? PRIVATE_LABEL : WORK_LABEL}</td>` : ""}
         <td>${esc(r.from) || "—"}</td>
         <td>${esc(r.to) || "—"}</td>
         <td>${esc(r.purpose) || "—"}${r.estimated ? " *" : ""}</td>
@@ -79,6 +89,7 @@ export function buildKorjournalHtml(data: KorjournalPdfData): string {
     .mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
     .foot { margin-top: 16px; font-size: 10px; color: #64748b; }
     .over { color: #b45309; font-weight: 700; white-space: nowrap; }
+    tr.private td { color: #64748b; }
     .empty { text-align: center; color: #64748b; padding: 24px; }
   </style>
 </head>
@@ -94,7 +105,7 @@ export function buildKorjournalHtml(data: KorjournalPdfData): string {
   <table>
     <thead>
       <tr>
-        <th>Datum</th><th>Från</th><th>Till</th><th>Ärende</th>
+        <th>Datum</th>${showType ? "<th>Typ</th>" : ""}<th>Från</th><th>Till</th><th>Ärende</th>
         <th class="num">Mätarställning</th><th class="num">Km</th><th>Källa</th>
         ${showCo2 ? '<th class="num">CO₂ kg</th>' : ""}
       </tr>
@@ -104,13 +115,14 @@ export function buildKorjournalHtml(data: KorjournalPdfData): string {
     </tbody>
     <tfoot>
       <tr>
-        <td colspan="5">Totalt</td>
+        <td colspan="${showType ? 6 : 5}">Totalt</td>
         <td class="num">${svNumber(data.totalKm)}</td>
         <td>GPS ${svNumber(data.gpsKm)}</td>
         ${showCo2 ? `<td class="num">${svNumber(data.totalCo2Kg, 2)}</td>` : ""}
       </tr>
     </tfoot>
   </table>
+  ${showType ? `<p class="foot">${esc(privateNote(data.privateKm))}</p>` : ""}
   ${data.rows.some((r) => r.estimated) ? `<p class="foot">${esc(ESTIMATED_NOTE)}</p>` : ""}
   <p class="foot">${esc(GPS_NOTE)} GPS-bekräftat ${svNumber(data.gpsKm)} km, manuellt ${svNumber(data.manualKm)} km${data.overCount ? `, ${data.overCount} resor med fler km än GPS` : ""}.</p>
   <p class="foot">Kvitton samma dagar: ${svNumber(data.receiptsTotal, 2)} kr. Genererad ${esc(data.generatedAt)}.</p>

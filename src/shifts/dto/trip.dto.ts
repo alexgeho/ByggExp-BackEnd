@@ -1,5 +1,6 @@
 import { Transform } from "class-transformer";
 import {
+  IsBoolean,
   IsDateString,
   IsObject,
   IsIn,
@@ -56,6 +57,12 @@ export class TripDto {
   @Max(9_999_999)
   @IsOptional()
   odometerEnd?: number | null;
+
+  // Privat resa (owner 02.01.2027): kept in the körjournal, marked «Privat»,
+  // never in the tjänst km or Bilersättning. Missing = tjänsteresa.
+  @IsBoolean()
+  @IsOptional()
+  private?: boolean;
 
   @IsIn(["manual", "gps"])
   @IsOptional()
