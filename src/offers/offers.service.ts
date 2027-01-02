@@ -1,5 +1,6 @@
 import { newDelivery } from "../mail/email-delivery";
 import { companyReplyTo } from "../mail/company-reply-to";
+import { companyDocumentEmail } from "../company/document-email";
 import {
   BadRequestException,
   ForbiddenException,
@@ -245,7 +246,11 @@ export class OffersService {
       validUntil: offer.validUntil,
       message,
       pdf,
-      replyTo: await companyReplyTo(this.companyModel, String(offer.companyId)),
+      replyTo: await companyReplyTo(
+        this.companyModel,
+        String(offer.companyId),
+        { documents: true },
+      ),
       ...(no ? { lang: "nb" as const } : {}),
     });
 
@@ -275,7 +280,7 @@ export class OffersService {
       address: company?.address || "",
       city: company?.city || "",
       phone: company?.phone || "",
-      email: company?.email || "",
+      email: companyDocumentEmail(company),
       website: company?.website || "",
       orgNumber: company?.orgNumber || "",
       vatNumber: company?.vatNumber || "",

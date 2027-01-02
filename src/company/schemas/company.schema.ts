@@ -66,6 +66,12 @@ export class Company {
   @Prop({ required: true, unique: true })
   email: string;
 
+  // Optional e-mail printed on invoices/offers and used as Reply-To when they
+  // are mailed to the customer, instead of the login e-mail. Empty = use the
+  // company e-mail as before (owner 02.01.2027).
+  @Prop({ default: "" })
+  invoiceEmail: string;
+
   @Prop({ default: "" })
   city: string;
 
