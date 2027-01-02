@@ -237,6 +237,87 @@ describe("körjournal", () => {
   });
 });
 
+describe("private trips (owner 02.01.2027)", () => {
+  it("keep private: true only when sent as true; old trips are tjänst", () => {
+    const trips = sanitizeTrips([
+      { to: "A", km: 5, private: true },
+      { to: "B", km: 7, private: "yes" },
+      { to: "C", km: 3 },
+    ]);
+    expect(trips.map((t) => t.private)).toEqual([true, false, false]);
+  });
+
+  it("travelKm (Bilersättning) counts tjänst trips only", () => {
+    const shift: { trips?: never[]; travelKm?: number } = {};
+    reconcileTrips(shift as never, {
+      trips: [
+        { to: "Bygget", km: 12 },
+        { to: "IKEA", km: 30, private: true },
+      ],
+    });
+    expect(shift.travelKm).toBe(12);
+    expect(shift.trips).toHaveLength(2);
+    // The app sends the tjänst sum with the trips untouched: trips stay.
+    expect(reconcileTrips(shift as never, { travelKm: 12 })).toBe(false);
+    expect(shift.trips).toHaveLength(2);
+  });
+
+  it("a day of only private trips pays no km", () => {
+    const shift: { trips?: never[]; travelKm?: number } = { travelKm: 9 };
+    reconcileTrips(shift as never, { trips: [{ km: 9, private: true }] });
+    expect(shift.travelKm).toBe(0);
+  });
+
+  it("repeat keeps the trip type", () => {
+    const [copy, work] = tripsForRepeat([
+      { from: "", to: "A", purpose: "", km: 5, private: true },
+      { from: "", to: "B", purpose: "", km: 6, private: false },
+    ]);
+    expect(copy.private).toBe(true);
+    expect(work).not.toHaveProperty("private");
+  });
+
+  it("report lists private trips marked, totals are tjänst only", () => {
+    const report = buildKorjournal(
+      [
+        {
+          shiftDate: "2026-11-03",
+          travelKm: 10,
+          trips: [
+            {
+              from: "Hem",
+              to: "Bygget",
+              purpose: "Arbete",
+              km: 10,
+              source: "gps",
+              gpsKm: 10,
+            },
+            {
+              from: "Bygget",
+              to: "IKEA",
+              purpose: "",
+              km: 25,
+              private: true,
+              source: "gps",
+              gpsKm: 20,
+            },
+          ],
+        },
+      ],
+      () => "",
+      100,
+    );
+    expect(report.rows).toHaveLength(2);
+    expect(report.rows.map((r) => r.private)).toEqual([false, true]);
+    expect(report.totalKm).toBe(10);
+    expect(report.gpsKm).toBe(10);
+    expect(report.manualKm).toBe(0);
+    expect(report.overCount).toBe(0);
+    expect(report.totalCo2Kg).toBe(1);
+    expect(report.privateKm).toBe(25);
+  });
+});
+
 describe("sanitizeDeviation (route control, owner 05.12)", () => {
   const { sanitizeDeviation, sanitizeTrips } = require("./korjournal");
 

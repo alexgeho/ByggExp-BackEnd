@@ -89,6 +89,7 @@ export function sanitizeTrips(input: unknown): ShiftTrip[] {
         km: round1(Math.min(km, 2000)),
         odometerStart,
         odometerEnd,
+        private: raw?.private === true,
         source: gpsKm === null ? ("manual" as const) : ("gps" as const),
         gpsKm,
         startedAt: gpsKm === null ? null : date(raw?.startedAt),
@@ -99,8 +100,12 @@ export function sanitizeTrips(input: unknown): ShiftTrip[] {
     .filter((t) => t.km > 0 || t.from || t.to || t.purpose);
 }
 
+// The day's tjänst km — what travelKm (Bilersättning) holds. Private trips
+// stay in the körjournal but are never paid or counted here.
 export function sumTripKm(trips: ShiftTrip[]): number {
-  return round1(trips.reduce((sum, t) => sum + (Number(t.km) || 0), 0));
+  return round1(
+    trips.reduce((sum, t) => sum + (t.private ? 0 : Number(t.km) || 0), 0),
+  );
 }
 
 // Keeps trips and travelKm (what payroll pays) in step after a save:
@@ -138,11 +143,12 @@ export function reconcileTrips(
 // "↺ som förra gången": yesterday's trips without odometer readings or GPS
 // measurement — those are unique to each trip, a copy is typed by hand.
 export function tripsForRepeat(trips: ShiftTrip[] = []): ShiftTrip[] {
-  return trips.map(({ from, to, purpose, km }) => ({
+  return trips.map(({ from, to, purpose, km, private: isPrivate }) => ({
     from,
     to,
     purpose,
     km,
+    ...(isPrivate ? { private: true } : {}),
     source: "manual" as const,
     gpsKm: null,
   }));
@@ -191,6 +197,8 @@ export type KorjournalRow = {
   estimated: boolean;
   // The order of the day — the admin's Körjournal page filters on it.
   projectId?: string | null;
+  // Privat resa: shown marked «Privat», left out of every total.
+  private?: boolean;
 };
 
 export type KorjournalReport = {
@@ -202,6 +210,8 @@ export type KorjournalReport = {
   gpsKm: number;
   manualKm: number;
   overCount: number;
+  // Km of private trips — listed, never in totalKm.
+  privateKm: number;
 };
 
 // One row per trip. A day with km but no trips (typed before the körjournal
@@ -236,6 +246,7 @@ export function buildKorjournal(
           check: tripCheck(t),
           estimated: false,
           projectId: s.projectId ? String(s.projectId) : null,
+          private: t.private === true,
         });
       }
     } else if ((Number(s.travelKm) || 0) > 0) {
@@ -253,18 +264,21 @@ export function buildKorjournal(
         check: "manual",
         estimated: true,
         projectId: s.projectId ? String(s.projectId) : null,
+        private: false,
       });
     }
   }
-  const totalKm = round1(rows.reduce((sum, r) => sum + r.km, 0));
-  // Sum of the rows, so "Totalt" always equals what is printed above it.
+  // Totals are tjänst only: private trips are listed but never counted.
+  const work = rows.filter((r) => !r.private);
+  const totalKm = round1(work.reduce((sum, r) => sum + r.km, 0));
+  // Sum of the tjänst rows, so "Totalt" always equals what is printed above.
   const totalCo2Kg =
     co2GPerKm && co2GPerKm > 0
-      ? Math.round(rows.reduce((sum, r) => sum + (r.co2Kg || 0), 0) * 1000) /
+      ? Math.round(work.reduce((sum, r) => sum + (r.co2Kg || 0), 0) * 1000) /
         1000
       : null;
   const gpsKm = round1(
-    rows.reduce(
+    work.reduce(
       (sum, r) =>
         sum + (r.check === "manual" ? 0 : Math.min(r.km, r.gpsKm || 0)),
       0,
@@ -276,7 +290,8 @@ export function buildKorjournal(
     totalCo2Kg,
     gpsKm,
     manualKm: round1(totalKm - gpsKm),
-    overCount: rows.filter((r) => r.check === "gps-over").length,
+    overCount: work.filter((r) => r.check === "gps-over").length,
+    privateKm: round1(rows.reduce((sum, r) => sum + (r.private ? r.km : 0), 0)),
     receiptsTotal: Math.round(receiptsTotal * 100) / 100,
   };
 }

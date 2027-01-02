@@ -11,6 +11,7 @@ const base = {
   gpsKm: 0,
   manualKm: 0,
   overCount: 0,
+  privateKm: 0,
 };
 
 describe("körjournal PDF", () => {
@@ -87,5 +88,43 @@ describe("körjournal PDF", () => {
     expect(html).toContain("GPS ↑ 12,5");
     expect(html).toContain("Manuell");
     expect(html).toContain("GPS-bekräftat 32,5 km, manuellt 22,5 km, 1 resor");
+  });
+
+  it("marks private trips «Privat» and says they are not in Totalt", () => {
+    const row = {
+      date: "2026-11-03",
+      from: "Hem",
+      to: "IKEA",
+      purpose: "",
+      km: 20,
+      odometerStart: null,
+      odometerEnd: null,
+      co2Kg: null,
+      gpsKm: null,
+      check: "manual" as const,
+      estimated: false,
+    };
+    const html = buildKorjournalHtml({
+      ...base,
+      rows: [
+        { ...row, to: "Bygget", km: 10 },
+        { ...row, private: true },
+      ],
+      totalKm: 10,
+      totalCo2Kg: null,
+      privateKm: 20,
+    });
+    expect(html).toContain("<th>Typ</th>");
+    expect(html).toContain('class="private"');
+    expect(html).toContain("Tjänst");
+    expect(html).toContain("Privata resor 20 km — ingår inte i Totalt");
+    const plain = buildKorjournalHtml({
+      ...base,
+      rows: [row],
+      totalKm: 20,
+      totalCo2Kg: null,
+    });
+    expect(plain).not.toContain("<th>Typ</th>");
+    expect(plain).not.toContain("Privata resor");
   });
 });

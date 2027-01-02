@@ -159,6 +159,8 @@ export class Shift {
         // GPS körjournal: the phone measured the trip (gpsKm) while the worker
         // drove; only the km and the start/end address leave the phone, never
         // the route. km may still be edited — the report shows the difference.
+        // Privat resa (owner 02.01.2027): not in travelKm / Bilersättning.
+        private: { type: Boolean, default: false },
         source: { type: String, default: "manual" }, // manual | gps
         gpsKm: { type: Number, default: null },
         startedAt: { type: Date, default: null },
@@ -238,6 +240,7 @@ export type ShiftTrip = {
   km: number;
   odometerStart?: number | null;
   odometerEnd?: number | null;
+  private?: boolean;
   source?: "manual" | "gps";
   gpsKm?: number | null;
   startedAt?: Date | null;

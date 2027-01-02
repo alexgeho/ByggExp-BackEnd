@@ -23,7 +23,10 @@ import {
   buildKorjournalHtml,
   ESTIMATED_NOTE,
   GPS_NOTE,
+  PRIVATE_LABEL,
+  privateNote,
   sourceLabel,
+  WORK_LABEL,
 } from "./templates/korjournal-pdf.template";
 
 type AuthUser = Parameters<ShiftsService["buildAccessibleShiftFilter"]>[0];
@@ -259,6 +262,7 @@ export class KorjournalService {
       gpsKm: sum((r) => r.gpsKm),
       manualKm: sum((r) => r.manualKm),
       overCount: reports.reduce((s, r) => s + r.overCount, 0),
+      privateKm: sum((r) => r.privateKm),
     };
   }
 
@@ -271,6 +275,7 @@ export class KorjournalService {
       gpsKm: 0,
       manualKm: 0,
       overCount: 0,
+      privateKm: 0,
     };
   }
 
@@ -318,8 +323,11 @@ export class KorjournalService {
     ]);
     ws.addRow([]);
     const showCo2 = data.totalCo2Kg !== null;
+    // Typ (Tjänst / Privat) only when the period has a private trip.
+    const showType = data.rows.some((r) => r.private);
     const header = ws.addRow([
       "Datum",
+      ...(showType ? ["Typ"] : []),
       "Från",
       "Till",
       "Ärende",
@@ -334,6 +342,7 @@ export class KorjournalService {
     for (const r of data.rows) {
       ws.addRow([
         r.date,
+        ...(showType ? [r.private ? PRIVATE_LABEL : WORK_LABEL] : []),
         r.from,
         r.to,
         r.estimated ? `${r.purpose} *` : r.purpose,
@@ -347,6 +356,7 @@ export class KorjournalService {
     }
     ws.addRow([
       "Totalt",
+      ...(showType ? [""] : []),
       "",
       "",
       "",
@@ -354,10 +364,12 @@ export class KorjournalService {
       "",
       data.totalKm,
       "",
-      // Sum of the column above (what the phone measured); the GPS-confirmed
-      // km (never more than entered) are in the note below.
-      Math.round(data.rows.reduce((sum, r) => sum + (r.gpsKm || 0), 0) * 10) /
-        10,
+      // Sum of the column above (what the phone measured) on tjänst trips;
+      // the GPS-confirmed km (never more than entered) are in the note below.
+      Math.round(
+        data.rows.reduce((sum, r) => sum + (r.private ? 0 : r.gpsKm || 0), 0) *
+          10,
+      ) / 10,
       ...(showCo2 ? [data.totalCo2Kg] : []),
     ]).font = { bold: true };
     ws.addRow([]);
@@ -365,12 +377,15 @@ export class KorjournalService {
       `${GPS_NOTE} GPS-bekräftat ${data.gpsKm} km, manuellt ${data.manualKm} km.`,
     ]);
     ws.addRow([`Kvitton samma dagar: ${data.receiptsTotal} kr`]);
+    if (showType) ws.addRow([privateNote(data.privateKm)]);
     if (data.rows.some((r) => r.estimated)) {
       ws.addRow([ESTIMATED_NOTE]);
     }
-    [12, 28, 28, 28, 13, 13, 10, 10].forEach((w, i) => {
-      ws.getColumn(i + 1).width = w;
-    });
+    [12, ...(showType ? [8] : []), 28, 28, 28, 13, 13, 10, 10].forEach(
+      (w, i) => {
+        ws.getColumn(i + 1).width = w;
+      },
+    );
     return {
       data,
       file: Buffer.from(await wb.xlsx.writeBuffer()),
